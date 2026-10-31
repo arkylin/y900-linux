@@ -268,11 +268,10 @@
 	};
 };
 
-
-/* M185a bisect: keep MDSS enabled, drop the DSI controllers and PHYs.
- * If the bootloader splash survives this, the gray screen comes from the
- * DSI/panel nodes rather than from MDSS itself. */
-&mdss_dsi0 { status = "disabled"; };
-&mdss_dsi1 { status = "disabled"; };
-&mdss_dsi0_phy { status = "disabled"; };
-&mdss_dsi1_phy { status = "disabled"; };
+/* The backlight (ktz8869a @ i2c10, secondary @ i2c11) lives behind QUPv3_2.
+ * The board file only enabled &i2c10/&i2c11, whose parent geniqup@8c0000 was
+ * still disabled, so the I2C adapters never registered, the panel's backlight
+ * dependency never resolved and the DSI panel stayed deferred. */
+&qupv3_2 {
+	status = "okay";
+};
