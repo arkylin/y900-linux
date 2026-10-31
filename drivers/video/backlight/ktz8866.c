@@ -379,10 +379,20 @@ static int ktz8866_probe(struct i2c_client *client)
 	if (ret)
 		return ret;
 
+	/*
+	 * vddpos/vddneg are optional: the KTZ8869 generates them from its own
+	 * boost/charge pump, and the shipped board tree wires neither.  The
+	 * regulator API reports a missing supply as -ENODEV, which is not an
+	 * error for an optional supply.
+	 */
 	ret = devm_regulator_get_enable_optional(&client->dev, "vddpos");
+	if (ret == -ENODEV)
+		ret = 0;
 	if (ret)
 		return dev_err_probe(&client->dev, ret, "get regulator vddpos failed\n");
 	ret = devm_regulator_get_enable_optional(&client->dev, "vddneg");
+	if (ret == -ENODEV)
+		ret = 0;
 	if (ret)
 		return dev_err_probe(&client->dev, ret, "get regulator vddneg failed\n");
 
