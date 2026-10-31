@@ -268,3 +268,11 @@
 	};
 };
 
+
+/* M185a bisect: keep MDSS enabled, drop the DSI controllers and PHYs.
+ * If the bootloader splash survives this, the gray screen comes from the
+ * DSI/panel nodes rather than from MDSS itself. */
+&mdss_dsi0 { status = "disabled"; };
+&mdss_dsi1 { status = "disabled"; };
+&mdss_dsi0_phy { status = "disabled"; };
+&mdss_dsi1_phy { status = "disabled"; };
