@@ -8,6 +8,7 @@
  */
 
 #include <linux/backlight.h>
+#include <linux/y900_trace.h>
 #include <linux/delay.h>
 #include <linux/gpio/consumer.h>
 #include <linux/device-id/of.h>
@@ -94,7 +95,7 @@ static void novatek_reset(struct novatek *ctx)
 
 static int novatek_prepare(struct drm_panel *panel)
 {
-	dev_info(panel->dev, "Y900PREP enter\n");
+	y900_dev_info(panel->dev, "Y900PREP enter\n");
 	struct novatek *ctx = to_novatek(panel);
 	struct mipi_dsi_device *dsi = to_primary_dsi(ctx);
 	struct mipi_dsi_multi_context dsi_ctx = { .dsi = dsi };
@@ -102,9 +103,9 @@ static int novatek_prepare(struct drm_panel *panel)
 	struct device *dev = &dsi->dev;
 	int ret;
 
-	dev_info(panel->dev, "Y900PREP supplies=%d\n", ctx->num_supplies);
+	y900_dev_info(panel->dev, "Y900PREP supplies=%d\n", ctx->num_supplies);
 	ret = regulator_bulk_enable(ctx->num_supplies, ctx->supplies);
-	dev_info(panel->dev, "Y900PREP regulator_bulk_enable -> %d\n", ret);
+	y900_dev_info(panel->dev, "Y900PREP regulator_bulk_enable -> %d\n", ret);
 	if (ret < 0)
 		return ret;
 
@@ -180,7 +181,7 @@ static int novatek_get_modes(struct drm_panel *panel,
 	const struct panel_desc *desc = ctx->desc;
 	int i;
 
-	dev_info(panel->dev, "Y900PANEL get_modes called, num_modes=%d\n",
+	y900_dev_info(panel->dev, "Y900PANEL get_modes called, num_modes=%d\n",
 		 desc->num_modes);
 	for (i = 0; i < desc->num_modes; i++) {
 		const struct drm_display_mode *m = &desc->modes[i];

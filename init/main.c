@@ -123,6 +123,7 @@ static int __init y900_trace_setup(char *str)
 	return 0;
 }
 early_param("y900.trace", y900_trace_setup);
+EXPORT_SYMBOL_GPL(y900_tracing);
 #include "y900_beacon.h"
 
 static unsigned int y900_dev_index __initdata;

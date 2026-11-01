@@ -8,6 +8,7 @@
 
 #define pr_fmt(fmt)	"[drm:%s:%d] " fmt, __func__, __LINE__
 #include <linux/sort.h>
+#include <linux/y900_trace.h>
 #include <linux/debugfs.h>
 #include <linux/ktime.h>
 #include <linux/bits.h>
@@ -1619,7 +1620,7 @@ static enum drm_mode_status dpu_crtc_mode_valid(struct drm_crtc *crtc,
 	 * The given mode, adjusted for the perf clock factor, should not exceed
 	 * the max core clock rate
 	 */
-	pr_info("Y900DPU %dx%d clk=%d max_core=%lu has3d=%d mixer=%u adjusted=%llu\n",
+	y900_pr("Y900DPU %dx%d clk=%d max_core=%lu has3d=%d mixer=%u adjusted=%llu\n",
 		mode->hdisplay, mode->vdisplay, mode->clock,
 		dpu_kms->perf.max_core_clk_rate,
 		dpu_kms->catalog->caps->has_3d_merge,

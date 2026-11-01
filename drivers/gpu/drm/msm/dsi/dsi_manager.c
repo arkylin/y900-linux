@@ -4,6 +4,7 @@
  */
 
 #include "drm/drm_bridge_connector.h"
+#include <linux/y900_trace.h>
 
 #include "msm_kms.h"
 #include "dsi.h"
@@ -417,14 +418,14 @@ static enum drm_mode_status dsi_mgr_bridge_mode_valid(struct drm_bridge *bridge,
 
 	byte_clk_rate = dsi_byte_clk_get_rate(host, IS_BONDED_DSI(), mode);
 
-	pr_info("Y900MV id=%d clock=%d htotal=%d vtotal=%d bonded=%d byte_clk=%lu opp_count=%d\n",
+	y900_pr("Y900MV id=%d clock=%d htotal=%d vtotal=%d bonded=%d byte_clk=%lu opp_count=%d\n",
 		id, mode->clock, mode->htotal, mode->vtotal, IS_BONDED_DSI(),
 		byte_clk_rate, dev_pm_opp_get_opp_count(&pdev->dev));
 
 	opp = dev_pm_opp_find_freq_ceil(&pdev->dev, &byte_clk_rate);
 	if (!IS_ERR(opp)) {
 		dev_pm_opp_put(opp);
-		pr_info("Y900MV id=%d OPP_OK\n", id);
+		y900_pr("Y900MV id=%d OPP_OK\n", id);
 	} else if (PTR_ERR(opp) == -ERANGE) {
 		/*
 		 * An empty table is created by devm_pm_opp_set_clkname() even
@@ -432,17 +433,17 @@ static enum drm_mode_status dsi_mgr_bridge_mode_valid(struct drm_bridge *bridge,
 		 * -ERANGE in such case.
 		 */
 		if (dev_pm_opp_get_opp_count(&pdev->dev) != 0) {
-			pr_info("Y900MV id=%d MODE_CLOCK_RANGE\n", id);
+			y900_pr("Y900MV id=%d MODE_CLOCK_RANGE\n", id);
 			return MODE_CLOCK_RANGE;
 		}
 	} else {
-			pr_info("Y900MV id=%d MODE_ERROR\n", id);
+			y900_pr("Y900MV id=%d MODE_ERROR\n", id);
 			return MODE_ERROR;
 	}
 
 	{
 		enum drm_mode_status st = msm_dsi_host_check_dsc(host, mode);
-		pr_info("Y900MV id=%d dsc_check=%d\n", id, st);
+		y900_pr("Y900MV id=%d dsc_check=%d\n", id, st);
 		return st;
 	}
 }
