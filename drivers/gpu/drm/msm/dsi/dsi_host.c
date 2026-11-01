@@ -33,6 +33,11 @@
 #include "msm_gem.h"
 #include "phy/dsi_phy.h"
 
+/* Actual register offsets 0x100 / 0x104 / 0x1cc in the shifted space */
+#define REG_DSI_DMA_SCHEDULE_CTRL	0x0fc
+#define REG_DSI_DMA_SCHEDULE_CTRL2	0x100
+#define REG_DSI_VBIF_CTRL		0x1c8
+
 #define DSI_RESET_TOGGLE_DELAY_MS 20
 
 static int dsi_populate_dsc_params(struct msm_dsi_host *msm_host, struct drm_dsc_config *dsc);
@@ -906,9 +911,12 @@ static void dsi_ctrl_enable(struct msm_dsi_host *msm_host,
 	data |= DSI_TRIG_CTRL_MDP_TRIGGER(TRIGGER_NONE);
 	data |= DSI_TRIG_CTRL_DMA_TRIGGER(TRIGGER_SW);
 	data |= DSI_TRIG_CTRL_STREAM(msm_host->channel);
-	if ((cfg_hnd->major == MSM_DSI_VER_MAJOR_6G) &&
-		(cfg_hnd->minor >= MSM_DSI_6G_VER_MINOR_V1_2))
-		data |= DSI_TRIG_CTRL_BLOCK_DMA_WITHIN_FRAME;
+	/*
+	 * BLOCK_DMA_WITHIN_FRAME is not used: the command DMA is already
+	 * scheduled into the vertical front porch through
+	 * REG_DSI_DMA_SCHEDULE_CTRL, and asking the hardware to also wait
+	 * for "within frame" leaves the engine stuck in its wait state.
+	 */
 	dsi_write(msm_host, REG_DSI_TRIG_CTRL, data);
 
 	data = DSI_CLKOUT_TIMING_CTRL_T_CLK_POST(phy_shared_timings->clk_post) |
@@ -930,6 +938,13 @@ static void dsi_ctrl_enable(struct msm_dsi_host *msm_host,
 	dsi_write(msm_host, REG_DSI_ERR_INT_MASK0, 0x13ff3fe0);
 
 	dsi_intr_ctrl(msm_host, DSI_IRQ_MASK_ERROR, 1);
+
+	/*
+	 * Give the controller's AXI master the highest priority: with the
+	 * reset value (0) the command/plane DMA can be starved behind the
+	 * display fetch and the command engine never completes.
+	 */
+	dsi_write(msm_host, REG_DSI_VBIF_CTRL, 0x7);
 
 	dsi_write(msm_host, REG_DSI_CLK_CTRL, DSI_CLK_CTRL_ENABLE_CLKS);
 
@@ -1479,10 +1494,17 @@ static int dsi_cmd_dma_tx(struct msm_dsi_host *msm_host, int len)
 
 	triggered = msm_dsi_manager_cmd_xfer_trigger(
 						msm_host->id, dma_base, len);
+	y900_pr("Y900XTRIG id=%d base=%#llx len=%d trig=%d\n", msm_host->id,
+		(unsigned long long)dma_base, len, triggered);
 	if (triggered) {
 		ret = wait_for_completion_timeout(&msm_host->dma_comp,
 					msecs_to_jiffies(200));
 		DBG("ret=%d", ret);
+		y900_pr("Y900XDONE id=%d ret=%d ctrl=%#x stat=%#x int=%#x clk=%#x\n",
+			msm_host->id, ret, dsi_read(msm_host, REG_DSI_CTRL),
+			dsi_read(msm_host, REG_DSI_STATUS0),
+			dsi_read(msm_host, REG_DSI_INTR_CTRL),
+			dsi_read(msm_host, REG_DSI_CLK_STATUS));
 		if (ret == 0)
 			ret = -ETIMEDOUT;
 		else
@@ -2214,11 +2236,17 @@ int msm_dsi_host_xfer_prepare(struct mipi_dsi_host *host,
 		dsi_set_tx_power_mode(0, msm_host);
 
 	msm_host->dma_cmd_ctrl_restore = dsi_read(msm_host, REG_DSI_CTRL);
+	/*
+	 * The command DMA is scheduled against the panel frame timing, so the
+	 * video engine has to stay enabled for the transfer.
+	 */
 	dsi_write(msm_host, REG_DSI_CTRL,
 		msm_host->dma_cmd_ctrl_restore |
 		DSI_CTRL_CMD_MODE_EN |
 		DSI_CTRL_ENABLE);
 	dsi_intr_ctrl(msm_host, DSI_IRQ_MASK_CMD_DMA_DONE, 1);
+	y900_pr("Y900XPREP id=%d ctrl_orig=%#x ctrl_now=%#x\n", msm_host->id,
+		msm_host->dma_cmd_ctrl_restore, dsi_read(msm_host, REG_DSI_CTRL));
 
 	return 0;
 }
@@ -2391,6 +2419,16 @@ void msm_dsi_host_cmd_xfer_commit(struct mipi_dsi_host *host, u32 dma_base,
 				  u32 len)
 {
 	struct msm_dsi_host *msm_host = to_msm_dsi_host(host);
+
+	if (msm_host->mode && (msm_host->mode_flags & MIPI_DSI_MODE_VIDEO)) {
+		struct drm_display_mode *mode = msm_host->mode;
+		u32 vfp = mode->vsync_start - mode->vdisplay;
+		u32 line = mode->vtotal - vfp + 1;
+
+		dsi_write(msm_host, REG_DSI_DMA_SCHEDULE_CTRL,
+			  BIT(28) | (line & 0xffff));
+		dsi_write(msm_host, REG_DSI_DMA_SCHEDULE_CTRL2, 0);
+	}
 
 	dsi_write(msm_host, REG_DSI_DMA_BASE, dma_base);
 	dsi_write(msm_host, REG_DSI_DMA_LEN, len);
