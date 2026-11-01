@@ -97,6 +97,11 @@ static inline void dpu_hw_ctl_trigger_start(struct dpu_hw_ctl *ctx)
 	trace_dpu_hw_ctl_trigger_start(ctx->pending_flush_mask,
 				       dpu_hw_ctl_get_flush_register(ctx));
 	DPU_REG_WRITE(&ctx->hw, CTL_START, 0x1);
+	udelay(20);
+	y900_pr("Y900START start=%#x sw=%#x flush=%#x\n",
+		DPU_REG_READ(&ctx->hw, CTL_START),
+		DPU_REG_READ(&ctx->hw, CTL_SW_RESET),
+		DPU_REG_READ(&ctx->hw, CTL_FLUSH));
 }
 
 static inline bool dpu_hw_ctl_is_started(struct dpu_hw_ctl *ctx)
@@ -178,6 +183,9 @@ static inline void dpu_hw_ctl_trigger_flush_v1(struct dpu_hw_ctl *ctx)
 		DPU_REG_WRITE(&ctx->hw, CTL_CDM_FLUSH,
 			      ctx->pending_cdm_flush_mask);
 
+	y900_pr("Y900FLUSH mask=%#x intf=%#x dsc=%#x\n",
+		ctx->pending_flush_mask, ctx->pending_intf_flush_mask,
+		ctx->pending_dsc_flush_mask);
 	DPU_REG_WRITE(&ctx->hw, CTL_FLUSH, ctx->pending_flush_mask);
 }
 
