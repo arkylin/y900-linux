@@ -581,9 +581,15 @@ static const struct drm_dsc_config y900_boe_nt36536e_dsc_cfg = {
 };
 
 static const struct drm_display_mode y900_boe_nt36536e_modes[] = {
+	/*
+	 * Single 60 Hz timing: htotal 4180 x vtotal 2860 x 60 Hz = 717.288 MHz
+	 * pixel clock.  The panel's nominal 120 Hz timing needs 1.434 GHz and
+	 * forces the DPU core above its documented OPP range, which leaves the
+	 * CTL stuck in reset and the panel black.
+	 */
 	{
 		.clock = (1920 + 80 + 26 + 64) * 2 *
-			 (2560 + 26 + 2 + 272) * 120 / 1000,
+			 (2560 + 26 + 2 + 272) * 60 / 1000,
 		.hdisplay = 1920 * 2,
 		.hsync_start = (1920 + 80) * 2,
 		.hsync_end = (1920 + 80 + 26) * 2,
@@ -593,20 +599,7 @@ static const struct drm_display_mode y900_boe_nt36536e_modes[] = {
 		.vsync_end = 2560 + 26 + 2,
 		.vtotal = 2560 + 26 + 2 + 272,
 	},
-	{
-		.clock = (1920 + 80 + 26 + 64) * 2 *
-			 (2560 + 2886 + 2 + 272) * 60 / 1000,
-		.hdisplay = 1920 * 2,
-		.hsync_start = (1920 + 80) * 2,
-		.hsync_end = (1920 + 80 + 26) * 2,
-		.htotal = (1920 + 80 + 26 + 64) * 2,
-		.vdisplay = 2560,
-		.vsync_start = 2560 + 2886,
-		.vsync_end = 2560 + 2886 + 2,
-		.vtotal = 2560 + 2886 + 2 + 272,
-	},
 };
-
 static const struct panel_desc y900_boe_nt36536e_desc = {
 	.width_mm = 275,
 	.height_mm = 183,
