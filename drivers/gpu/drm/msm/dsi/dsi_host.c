@@ -406,7 +406,14 @@ int dsi_link_clk_set_rate_6g(struct msm_dsi_host *msm_host)
 		return ret;
 	}
 
+	pr_info("Y900LINK pclk_req=%lu round=%ld byte=%lu parent=%s\n",
+		msm_host->pixel_clk_rate,
+		clk_round_rate(msm_host->pixel_clk, msm_host->pixel_clk_rate),
+		msm_host->byte_clk_rate,
+		clk_get_parent(msm_host->pixel_clk) ?
+			__clk_get_name(clk_get_parent(msm_host->pixel_clk)) : "-");
 	ret = clk_set_rate(msm_host->pixel_clk, msm_host->pixel_clk_rate);
+	pr_info("Y900LINK clk_set_rate -> %d\n", ret);
 	if (ret) {
 		pr_err("%s: Failed to set rate pixel clk, %d\n", __func__, ret);
 		return ret;
@@ -515,7 +522,14 @@ int dsi_link_clk_set_rate_v2(struct msm_dsi_host *msm_host)
 		return ret;
 	}
 
+	pr_info("Y900LINK pclk_req=%lu round=%ld byte=%lu parent=%s\n",
+		msm_host->pixel_clk_rate,
+		clk_round_rate(msm_host->pixel_clk, msm_host->pixel_clk_rate),
+		msm_host->byte_clk_rate,
+		clk_get_parent(msm_host->pixel_clk) ?
+			__clk_get_name(clk_get_parent(msm_host->pixel_clk)) : "-");
 	ret = clk_set_rate(msm_host->pixel_clk, msm_host->pixel_clk_rate);
+	pr_info("Y900LINK clk_set_rate -> %d\n", ret);
 	if (ret) {
 		pr_err("%s: Failed to set rate pixel clk, %d\n", __func__, ret);
 		return ret;
@@ -678,6 +692,12 @@ static void dsi_calc_pclk(struct msm_dsi_host *msm_host, bool is_bonded_dsi)
 	msm_host->pixel_clk_rate = dsi_get_pclk_rate(msm_host->mode, msm_host->dsc, is_bonded_dsi);
 	msm_host->byte_clk_rate = dsi_byte_clk_get_rate(&msm_host->base, is_bonded_dsi,
 							msm_host->mode);
+	pr_info("Y900CALC bonded=%d clk=%d hd=%d ht=%d vd=%d vt=%d lanes=%d fmt=%d bpp=%d cphy=%d dsc=%d pclk=%lu bclk=%lu\n",
+		is_bonded_dsi, msm_host->mode->clock, msm_host->mode->hdisplay,
+		msm_host->mode->htotal, msm_host->mode->vdisplay, msm_host->mode->vtotal,
+		msm_host->lanes, msm_host->format,
+		mipi_dsi_pixel_format_to_bpp(msm_host->format), msm_host->cphy_mode,
+		msm_host->dsc ? 1 : 0, msm_host->pixel_clk_rate, msm_host->byte_clk_rate);
 
 	DBG("pclk=%lu, bclk=%lu", msm_host->pixel_clk_rate,
 				msm_host->byte_clk_rate);

@@ -169,6 +169,13 @@
 	vdda-supply = <&vreg_l3g>;
 	status = "okay";
 
+	/* Dual-DSI panel: without these the DSI manager treats the panel as a
+	 * single-link display and asks one PHY for the full 468 MHz pixel
+	 * clock, which its dividers cannot produce (see logs/181). */
+	qcom,dual-dsi-mode;
+	qcom,master-dsi;
+	qcom,sync-dual-dsi;
+
 	panel: panel@0 {
 		compatible = "lenovo,y900-boe-nt36536e";
 		reg = <0>;
@@ -212,6 +219,9 @@
 &mdss_dsi1 {
 	vdda-supply = <&vreg_l3g>;
 	status = "okay";
+
+	qcom,dual-dsi-mode;
+	qcom,sync-dual-dsi;
 };
 
 &mdss_dsi0_phy {
@@ -274,4 +284,19 @@
  * dependency never resolved and the DSI panel stayed deferred. */
 &qupv3_2 {
 	status = "okay";
+};
+
+/* The MDP OPP table in sm8750.dtsi stops at 575 MHz, which makes the DPU
+ * reject the panel's 3840x2560@120 mode with MODE_CLOCK_HIGH (~748 MHz are
+ * needed).  Add the next step up; the dispcc RCG table grows with it. */
+&mdp_opp_table {
+	opp-750000000 {
+		opp-hz = /bits/ 64 <750000000>;
+		required-opps = <&rpmhpd_opp_turbo>;
+	};
+
+	opp-760000000 {
+		opp-hz = /bits/ 64 <760000000>;
+		required-opps = <&rpmhpd_opp_turbo>;
+	};
 };

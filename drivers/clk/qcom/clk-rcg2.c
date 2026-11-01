@@ -1119,6 +1119,10 @@ static const struct frac_entry frac_table_pixel[] = {
 	{ 2, 3 },
 	{ 16, 35},
 	{ 4, 15},
+	/* CPHY panels with bpp/lanes = 15/8 need pclk = byteclk * 8/5; the
+	 * table above was DPHY-only, so clk_set_rate() on the pixel clock
+	 * always failed with -EINVAL on the Y900 (see logs/181). */
+	{ 8, 5 },
 	{ }
 };
 
@@ -1133,6 +1137,9 @@ static int clk_pixel_determine_rate(struct clk_hw *hw,
 		request = (req->rate * frac->den) / frac->num;
 
 		src_rate = clk_hw_round_rate(req->best_parent_hw, request);
+		pr_info("Y900PX want=%lu frac=%u/%u req=%lu src=%lu w=%s\n",
+			req->rate, frac->num, frac->den, request, src_rate,
+			clk_hw_get_name(req->best_parent_hw));
 		if ((src_rate < (request - delta)) ||
 			(src_rate > (request + delta)))
 			continue;

@@ -657,6 +657,13 @@ static const struct freq_tbl ftbl_disp_cc_mdss_mdp_clk_src[] = {
 	F(417000000, P_DISP_CC_PLL0_OUT_MAIN, 3, 0, 0),
 	F(532000000, P_DISP_CC_PLL0_OUT_MAIN, 3, 0, 0),
 	F(575000000, P_DISP_CC_PLL0_OUT_MAIN, 3, 0, 0),
+	/* 3840x2560@120 on this panel needs 1.4246 GHz * 1.05 / 2 ~= 748 MHz of
+	 * MDP core clock, which the upstream table above did not cover.  The
+	 * VCO range is 249.6 MHz..2.5 GHz, so 1.5 GHz / 2 is in spec. */
+	F(750000000, P_DISP_CC_PLL0_OUT_MAIN, 2, 0, 0),
+	/* 3840x2560@120 needs 1434576 kHz * 105 / 100 / 2 = 753152 kHz; 750 MHz
+	 * was 3 MHz short, so provide the next step. */
+	F(760000000, P_DISP_CC_PLL0_OUT_MAIN, 2, 0, 0),
 	{ }
 };
 

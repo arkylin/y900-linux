@@ -510,6 +510,7 @@ static int dsi_pll_7nm_vco_prepare(struct clk_hw *hw)
 	wmb();
 
 	/* Check for PLL lock */
+	pr_info("Y900PHY7 vco_prepare rate=%lu\n", pll_7nm->vco_current_rate);
 	rc = dsi_pll_7nm_lock_status(pll_7nm);
 	if (rc) {
 		pr_err("PLL(%d) lock failed\n", pll_7nm->phy->id);
@@ -998,6 +999,7 @@ static int dsi_7nm_phy_enable(struct msm_dsi_phy *phy,
 		udelay(500);
 	}
 
+	pr_info("Y900PHY7 phy_enable enter bitclk=%llu\n", (unsigned long long)clk_req->bitclk_rate);
 	/* wait for REFGEN READY */
 	ret = readl_poll_timeout_atomic(base + REG_DSI_7nm_PHY_CMN_PHY_STATUS,
 					status, (status & BIT(0)),
@@ -1100,6 +1102,8 @@ static int dsi_7nm_phy_enable(struct msm_dsi_phy *phy,
 
 	/* Assert PLL core reset */
 	writel(0x00, base + REG_DSI_7nm_PHY_CMN_PLL_CNTRL);
+	/* The core is stopped now, so the cached "pll_on" state is stale. */
+	phy->pll_on = false;
 
 	/* turn off resync FIFO */
 	writel(0x00, base + REG_DSI_7nm_PHY_CMN_RBUF_CTRL);
@@ -1186,6 +1190,22 @@ static int dsi_7nm_phy_enable(struct msm_dsi_phy *phy,
 
 	/* DSI lane settings */
 	dsi_phy_hw_v4_0_lane_settings(phy);
+
+	/*
+	 * The PLL clock is very likely already marked prepared: modeset runs
+	 * before pre_enable, so vco_prepare() ran while this PHY was still
+	 * unpowered, failed to lock and left the clock framework believing it
+	 * is up.  The PLL core was just reset above, so nothing would ever
+	 * start it again -- start and lock it explicitly here.
+	 */
+	ret = dsi_pll_7nm_vco_prepare(&pll->clk_hw);
+	if (ret) {
+		DRM_DEV_ERROR(&phy->pdev->dev,
+			      "%s: PLL start after phy enable failed, %d\n",
+			      __func__, ret);
+		return ret;
+	}
+	pr_info("Y900PHY7 PLL restarted after phy enable id=%d\n", phy->id);
 
 	DBG("DSI%d PHY enabled", phy->id);
 

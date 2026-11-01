@@ -1619,6 +1619,12 @@ static enum drm_mode_status dpu_crtc_mode_valid(struct drm_crtc *crtc,
 	 * The given mode, adjusted for the perf clock factor, should not exceed
 	 * the max core clock rate
 	 */
+	pr_info("Y900DPU %dx%d clk=%d max_core=%lu has3d=%d mixer=%u adjusted=%llu\n",
+		mode->hdisplay, mode->vdisplay, mode->clock,
+		dpu_kms->perf.max_core_clk_rate,
+		dpu_kms->catalog->caps->has_3d_merge,
+		dpu_kms->catalog->caps->max_mixer_width, adjusted_mode_clk);
+
 	if (dpu_kms->perf.max_core_clk_rate < adjusted_mode_clk * 1000)
 		return MODE_CLOCK_HIGH;
 

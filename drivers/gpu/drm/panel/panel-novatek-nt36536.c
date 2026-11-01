@@ -94,6 +94,7 @@ static void novatek_reset(struct novatek *ctx)
 
 static int novatek_prepare(struct drm_panel *panel)
 {
+	dev_info(panel->dev, "Y900PREP enter\n");
 	struct novatek *ctx = to_novatek(panel);
 	struct mipi_dsi_device *dsi = to_primary_dsi(ctx);
 	struct mipi_dsi_multi_context dsi_ctx = { .dsi = dsi };
@@ -101,7 +102,9 @@ static int novatek_prepare(struct drm_panel *panel)
 	struct device *dev = &dsi->dev;
 	int ret;
 
+	dev_info(panel->dev, "Y900PREP supplies=%d\n", ctx->num_supplies);
 	ret = regulator_bulk_enable(ctx->num_supplies, ctx->supplies);
+	dev_info(panel->dev, "Y900PREP regulator_bulk_enable -> %d\n", ret);
 	if (ret < 0)
 		return ret;
 
@@ -111,12 +114,22 @@ static int novatek_prepare(struct drm_panel *panel)
 
 	novatek_reset(ctx);
 
+	/* The init sequence is sent from ->enable(): pre_enable walks the bridge
+	 * chain tail-first, so ->prepare() runs before the DSI host is powered. */
+	return 0;
+}
+
+static int novatek_enable(struct drm_panel *panel)
+{
+	struct novatek *ctx = to_novatek(panel);
+	struct mipi_dsi_device *dsi = to_primary_dsi(ctx);
+	struct mipi_dsi_multi_context dsi_ctx = { .dsi = dsi };
+	struct drm_dsc_picture_parameter_set pps;
+	int ret;
+
 	ret = ctx->desc->init_sequence(&dsi_ctx);
 	if (ret < 0) {
-		dev_err(dev, "Failed to initialize panel: %d\n", ret);
-		if (ctx->reset_gpio)
-			gpiod_set_value_cansleep(ctx->reset_gpio, 1);
-		regulator_bulk_disable(ctx->num_supplies, ctx->supplies);
+		dev_err(panel->dev, "Failed to initialize panel: %d\n", ret);
 		return ret;
 	}
 
@@ -167,6 +180,8 @@ static int novatek_get_modes(struct drm_panel *panel,
 	const struct panel_desc *desc = ctx->desc;
 	int i;
 
+	dev_info(panel->dev, "Y900PANEL get_modes called, num_modes=%d\n",
+		 desc->num_modes);
 	for (i = 0; i < desc->num_modes; i++) {
 		const struct drm_display_mode *m = &desc->modes[i];
 		struct drm_display_mode *mode;
@@ -195,6 +210,7 @@ static int novatek_get_modes(struct drm_panel *panel,
 
 static const struct drm_panel_funcs novatek_panel_funcs = {
 	.prepare = novatek_prepare,
+	.enable = novatek_enable,
 	.unprepare = novatek_unprepare,
 	.get_modes = novatek_get_modes,
 };
@@ -496,7 +512,12 @@ static int novatek_probe(struct mipi_dsi_device *dsi)
 	ctx->dsi[0] = dsi;
 	mipi_dsi_set_drvdata(dsi, ctx);
 
-	ctx->panel.prepare_prev_first = true;
+	/*
+	 * prepare() sends the panel init sequence over DSI, so the link must
+	 * already be up: keep the default ordering (panel prepared after the
+	 * preceding bridge's pre_enable).  With prepare_prev_first the first
+	 * DCS write timed out (-110).
+	 */
 
 	ret = devm_drm_panel_add(dev, &ctx->panel);
 	if (ret < 0)

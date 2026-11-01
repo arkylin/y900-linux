@@ -754,6 +754,7 @@ int msm_dsi_phy_enable(struct msm_dsi_phy *phy,
 	}
 
 	ret = regulator_bulk_enable(phy->cfg->num_regulators, phy->supplies);
+	pr_info("Y900PHY enable id=%d regs=%d bulk=%d\n", phy->id, phy->cfg->num_regulators, ret);
 	if (ret) {
 		DRM_DEV_ERROR(dev, "%s: regulator enable failed, %d\n",
 			__func__, ret);
@@ -761,6 +762,7 @@ int msm_dsi_phy_enable(struct msm_dsi_phy *phy,
 	}
 
 	ret = phy->cfg->ops.enable(phy, clk_req);
+	pr_info("Y900PHY ops.enable id=%d -> %d\n", phy->id, ret);
 	if (ret) {
 		DRM_DEV_ERROR(dev, "%s: phy enable failed, %d\n", __func__, ret);
 		goto phy_en_fail;
