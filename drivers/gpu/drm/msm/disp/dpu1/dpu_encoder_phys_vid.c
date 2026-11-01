@@ -14,6 +14,7 @@
 
 #include <drm/display/drm_dsc_helper.h>
 #include <drm/drm_managed.h>
+#include <linux/y900_trace.h>
 
 #define DPU_DEBUG_VIDENC(e, fmt, ...) DPU_DEBUG("enc%d intf%d " fmt, \
 		(e) && (e)->parent ? \
@@ -139,6 +140,17 @@ static void drm_mode_to_intf_timing_params(
 		timing->xres = timing->width;
 		timing->dce_bytes_per_line = msm_dsc_get_bytes_per_line(dsc);
 	}
+
+	y900_pr("Y900TIM w=%u xres=%u hbp=%u hfp=%u hsw=%u h=%u vbp=%u vfp=%u vsw=%u wide=%d comp=%d dce=%u htotal=%u vtotal=%u\n",
+		timing->width, timing->xres, timing->h_back_porch,
+		timing->h_front_porch, timing->hsync_pulse_width, timing->height,
+		timing->v_back_porch, timing->v_front_porch,
+		timing->vsync_pulse_width, timing->wide_bus_en,
+		timing->compression_en, timing->dce_bytes_per_line,
+		timing->xres + timing->h_back_porch + timing->h_front_porch +
+			timing->hsync_pulse_width,
+		timing->yres + timing->v_back_porch + timing->v_front_porch +
+			timing->vsync_pulse_width);
 }
 
 static u32 get_horizontal_total(const struct dpu_hw_intf_timing_params *timing)
@@ -341,6 +353,12 @@ static void dpu_encoder_phys_vid_vblank_irq(void *arg)
 
 	hw_ctl = phys_enc->hw_ctl;
 
+	{
+		static atomic_t vb_n = ATOMIC_INIT(0);
+		if (atomic_inc_return(&vb_n) < 40)
+			y900_pr("Y900VB t=%lld\n", ktime_get_ns());
+	}
+
 	DPU_ATRACE_BEGIN("vblank_irq");
 
 	dpu_encoder_vblank_callback(phys_enc->parent, phys_enc);
@@ -434,6 +452,8 @@ static int dpu_encoder_phys_vid_control_vblank_irq(
 
 end:
 	mutex_unlock(&phys_enc->vblank_ctl_lock);
+	y900_pr("Y900VBC intf=%d enable=%d ret=%d refcnt=%d\n",
+		phys_enc->hw_intf->idx - INTF_0, enable, ret, refcount);
 	if (ret) {
 		DRM_ERROR("failed: id:%u intf:%d ret:%d enable:%d refcnt:%d\n",
 			  DRMID(phys_enc->parent),

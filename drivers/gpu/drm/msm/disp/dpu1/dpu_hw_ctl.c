@@ -4,6 +4,7 @@
  */
 
 #include <linux/delay.h>
+#include <linux/y900_trace.h>
 
 #include <drm/drm_managed.h>
 
@@ -450,12 +451,25 @@ static int dpu_hw_ctl_wait_reset_status(struct dpu_hw_ctl *ctx)
 	u32 status;
 
 	status = DPU_REG_READ(c, CTL_SW_RESET);
+	y900_pr("Y900CTL wait ctl=%d raw=%#x\n", ctx->idx, status);
 	status &= 0x01;
 	if (!status)
 		return 0;
 
 	pr_debug("hw ctl reset is set for ctl:%d\n", ctx->idx);
 	if (dpu_hw_ctl_poll_reset_status(ctx, DPU_REG_RESET_TIMEOUT_US)) {
+		y900_pr("Y900CTLREG ctl=%d top=%#x start=%#x sw=%#x intf=%#x layer=%#x\n",
+			ctx->idx,
+			DPU_REG_READ(c, CTL_TOP),
+			DPU_REG_READ(c, CTL_START),
+			DPU_REG_READ(c, CTL_SW_RESET),
+			DPU_REG_READ(c, CTL_INTF_ACTIVE),
+			DPU_REG_READ(c, CTL_LAYER_ACTIVE));
+		y900_pr("Y900CTLREG2 dsc=%#x cdm=%#x intfmaster=%#x flush=%#x\n",
+			DPU_REG_READ(c, CTL_DSC_ACTIVE),
+			DPU_REG_READ(c, CTL_CDM_ACTIVE),
+			DPU_REG_READ(c, CTL_INTF_MASTER),
+			DPU_REG_READ(c, CTL_FLUSH));
 		pr_err("hw recovery is not complete for ctl:%d\n", ctx->idx);
 		return -EINVAL;
 	}
@@ -848,6 +862,9 @@ struct dpu_hw_ctl *dpu_hw_ctl_init(struct drm_device *dev,
 	c->ops.is_started = dpu_hw_ctl_is_started;
 	c->ops.trigger_pending = dpu_hw_ctl_trigger_pending;
 	c->ops.reset = dpu_hw_ctl_reset_control;
+
+	y900_pr("Y900CTL init ctl=%d sw_reset=%#x\n", cfg->id,
+		DPU_REG_READ(&c->hw, CTL_SW_RESET));
 	c->ops.wait_reset_status = dpu_hw_ctl_wait_reset_status;
 	if (mdss_ver->core_major_ver < 12) {
 		c->ops.clear_all_blendstages = dpu_hw_ctl_clear_all_blendstages;

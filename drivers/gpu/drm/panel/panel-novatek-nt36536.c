@@ -582,14 +582,15 @@ static const struct drm_dsc_config y900_boe_nt36536e_dsc_cfg = {
 
 static const struct drm_display_mode y900_boe_nt36536e_modes[] = {
 	/*
-	 * Single 60 Hz timing: htotal 4180 x vtotal 2860 x 60 Hz = 717.288 MHz
-	 * pixel clock.  The panel's nominal 120 Hz timing needs 1.434 GHz and
-	 * forces the DPU core above its documented OPP range, which leaves the
-	 * CTL stuck in reset and the panel black.
+	 * Native 120 Hz timing: htotal 4180 x vtotal 2860 x 120 Hz = 1.4346 GHz
+	 * total pixel clock (717.3 MHz per link).  The DPU core only needs
+	 * 753 MHz for this (mode clock x perf factor / 2), which fits the 760 MHz
+	 * OPP, and the resulting DSI bit clock (1.024 GHz) matches the vendor DT's
+	 * qcom,mdss-dsi-panel-clockrate = 0x3d2ef148 exactly.
 	 */
 	{
 		.clock = (1920 + 80 + 26 + 64) * 2 *
-			 (2560 + 26 + 2 + 272) * 60 / 1000,
+			 (2560 + 26 + 2 + 272) * 120 / 1000,
 		.hdisplay = 1920 * 2,
 		.hsync_start = (1920 + 80) * 2,
 		.hsync_end = (1920 + 80 + 26) * 2,
