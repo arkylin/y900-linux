@@ -714,7 +714,18 @@ static int dsi_7nm_set_usecase(struct msm_dsi_phy *phy)
 			writel(0x07, base + REG_DSI_7nm_PHY_CMN_CTRL_5);
 		break;
 	case MSM_DSI_PHY_SLAVE:
-		data = 0x1; /* external PLL */
+		if (phy->cphy_mode) {
+			/*
+			 * The external-PLL path currently produces half the
+			 * master pclk on SM8750: INTF2 advances at half the
+			 * INTF1 frame rate even after copying CLK_CFG0/1.
+			 * Both PHYs have their own locked PLL, so use it.
+			 */
+			writel(0x07, base + REG_DSI_7nm_PHY_CMN_CTRL_5);
+			data = 0x0; /* local PLL */
+		} else {
+			data = 0x1; /* external PLL */
+		}
 		break;
 	default:
 		return -EINVAL;
