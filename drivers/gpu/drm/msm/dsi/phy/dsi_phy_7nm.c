@@ -835,8 +835,8 @@ static int pll_7nm_register(struct dsi_pll_7nm *pll_7nm, struct clk_hw **provide
 	if (pll_7nm->phy->cphy_mode) {
 		dsi_pll_cmn_clk_cfg1_update(pll_7nm,
 					    DSI_7nm_PHY_CMN_CLK_CFG1_DSICLK_SEL__MASK,
-					    DSI_7nm_PHY_CMN_CLK_CFG1_DSICLK_SEL(3));
-		phy_pll_out_dsi_parent = pll_post_out_div;
+					    DSI_7nm_PHY_CMN_CLK_CFG1_DSICLK_SEL(0));
+		phy_pll_out_dsi_parent = pll_bit;
 	} else {
 		snprintf(clk_name, sizeof(clk_name), "dsi%d_pclk_mux", pll_7nm->phy->id);
 
@@ -1019,6 +1019,48 @@ static void y900_cphy_timing_override(void __iomem *base)
 		       base + REG_DSI_7nm_PHY_CMN_TIMING_CTRL_0 + i * 4);
 }
 
+static u32 dsi_7nm_cphy_dsiclk_sel(u32 bpp, u32 lanes)
+{
+	if (bpp == 24 || (bpp == 16 && lanes == 2) ||
+	    (bpp == 30 && lanes == 1))
+		return 3;
+	if (bpp == 3 && lanes >= 2)
+		return 2;
+	return 0;
+}
+
+static u32 dsi_7nm_cphy_pclk_div(u32 bpp, u32 lanes, u32 dsiclk_sel)
+{
+	u32 m_val, n_val, num, den;
+
+	if (!bpp || !lanes)
+		return 0;
+
+	if (bpp == 30 && lanes > 1) {
+		m_val = 16;
+		n_val = 35;
+	} else if (bpp == 30) {
+		m_val = 4;
+		n_val = 15;
+	} else if (bpp == 24 && lanes == 2) {
+		m_val = 2;
+		n_val = 3;
+	} else {
+		return 1;
+	}
+
+	num = m_val * bpp;
+	den = n_val * lanes;
+	if (dsiclk_sel == 3) {
+		den *= 8;
+	} else {
+		num *= 7;
+		den *= 16;
+	}
+
+	return DIV_ROUND_CLOSEST(num, den);
+}
+
 static int dsi_7nm_phy_enable(struct msm_dsi_phy *phy,
 			      struct msm_dsi_phy_clk_request *clk_req)
 {
@@ -1094,9 +1136,8 @@ static int dsi_7nm_phy_enable(struct msm_dsi_phy *phy,
 
 	if ((phy->cfg->quirks & DSI_PHY_7NM_QUIRK_V7_2)) {
 		if (phy->cphy_mode) {
-			/* TODO: different for second phy */
-			vreg_ctrl_0 = 0x57;
-			vreg_ctrl_1 = 0x41;
+			vreg_ctrl_0 = phy->id ? 0x44 : 0x57;
+			vreg_ctrl_1 = phy->id ? 0x42 : 0x41;
 			glbl_rescode_top_ctrl = 0x3d;
 			glbl_rescode_bot_ctrl = 0x38;
 		} else {
@@ -1223,26 +1264,23 @@ static int dsi_7nm_phy_enable(struct msm_dsi_phy *phy,
 	 * msm_dsi_host_reset_phy() clears CMN_CLK_CFG1, including the CPHY
 	 * DSICLK mux selected during clock registration.  The master PLL
 	 * restores its cached CLK_CFG1 state in msm_dsi_phy_enable(), but the
-	 * slave PLL is explicitly excluded from that restore.  Re-select the
-	 * post-divider here for both CPHY PHYs, matching the vendor
-	 * dsi_pll_3nm_program_slave() path.
+	 * slave PLL is explicitly excluded from that restore.  Program the
+	 * vendor CPHY divider and mux for both PHYs after the reset.
 	 */
-	if (phy->cphy_mode)
+	if (phy->cphy_mode) {
+		u32 dsiclk_sel = dsi_7nm_cphy_dsiclk_sel(clk_req->bpp,
+							 clk_req->lanes);
+		u32 pclk_div = dsi_7nm_cphy_pclk_div(clk_req->bpp,
+						     clk_req->lanes, dsiclk_sel);
+		u32 cfg0;
+
+		if (!pclk_div)
+			pclk_div = 1;
 		dsi_pll_cmn_clk_cfg1_update(pll,
 			DSI_7nm_PHY_CMN_CLK_CFG1_DSICLK_SEL__MASK,
-			DSI_7nm_PHY_CMN_CLK_CFG1_DSICLK_SEL(3));
-
-	if (phy->cphy_mode && phy->usecase == MSM_DSI_PHY_SLAVE) {
-		struct dsi_pll_7nm *master = pll_7nm_list[DSI_0];
-
-		if (master) {
-			u32 cfg0;
-
-			cfg0 = readl(master->phy->base +
-				     REG_DSI_7nm_PHY_CMN_CLK_CFG0);
-			cfg0 = (cfg0 & 0xf0) | 0x01;
-			dsi_pll_cmn_clk_cfg0_write(pll, cfg0);
-		}
+			DSI_7nm_PHY_CMN_CLK_CFG1_DSICLK_SEL(dsiclk_sel));
+		cfg0 = (pclk_div << 4) | 0x01;
+		dsi_pll_cmn_clk_cfg0_write(pll, cfg0);
 	}
 
 	/* DSI PHY timings */

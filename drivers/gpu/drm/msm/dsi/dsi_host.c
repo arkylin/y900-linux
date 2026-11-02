@@ -2527,6 +2527,8 @@ void msm_dsi_host_get_phy_clk_req(struct mipi_dsi_host *host,
 		clk_req->bitclk_rate = msm_host->byte_clk_rate * 7;
 	else
 		clk_req->bitclk_rate = msm_host->byte_clk_rate * 8;
+	clk_req->bpp = mipi_dsi_pixel_format_to_bpp(msm_host->format);
+	clk_req->lanes = msm_host->lanes;
 	clk_req->escclk_rate = msm_host->esc_clk_rate;
 }
 
