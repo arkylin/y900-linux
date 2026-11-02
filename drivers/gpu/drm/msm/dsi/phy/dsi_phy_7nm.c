@@ -1221,6 +1221,19 @@ static int dsi_7nm_phy_enable(struct msm_dsi_phy *phy,
 			DSI_7nm_PHY_CMN_CLK_CFG1_DSICLK_SEL__MASK,
 			DSI_7nm_PHY_CMN_CLK_CFG1_DSICLK_SEL(3));
 
+	if (phy->cphy_mode && phy->usecase == MSM_DSI_PHY_SLAVE) {
+		struct dsi_pll_7nm *master = pll_7nm_list[DSI_0];
+
+		if (master) {
+			u32 cfg0;
+
+			cfg0 = readl(master->phy->base +
+				     REG_DSI_7nm_PHY_CMN_CLK_CFG0);
+			cfg0 = (cfg0 & 0xf0) | 0x01;
+			dsi_pll_cmn_clk_cfg0_write(pll, cfg0);
+		}
+	}
+
 	/* DSI PHY timings */
 	if (phy->cphy_mode) {
 		writel(0x00, base + REG_DSI_7nm_PHY_CMN_TIMING_CTRL_0);
