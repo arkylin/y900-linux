@@ -9,6 +9,7 @@
 #include <linux/clk.h>
 #include <linux/clk-provider.h>
 #include <linux/iopoll.h>
+#include <linux/of.h>
 
 #include "dsi_phy.h"
 #include "dsi.xml.h"
@@ -389,6 +390,7 @@ static int dsi_pll_7nm_lock_status(struct dsi_pll_7nm *pll)
 				       ((status & BIT(0)) > 0),
 				       delay_us,
 				       timeout_us);
+	pr_info("Y900PLL id=%d status=%#x rc=%d\n", pll->phy->id, status, rc);
 	if (rc)
 		pr_err("DSI PLL(%d) lock failed, status=0x%08x\n",
 		       pll->phy->id, status);
@@ -415,6 +417,8 @@ static void dsi_pll_disable_pll_bias(struct dsi_pll_7nm *pll)
 
 	data = readl(pll->phy->base + REG_DSI_7nm_PHY_CMN_CTRL_0);
 	data &= ~DSI_7nm_PHY_CMN_CTRL_0_PLL_SHUTDOWNB;
+	if (of_machine_is_compatible("lenovo,y900"))
+		data &= ~DSI_7nm_PHY_CMN_CTRL_0_DIGTOP_PWRDN_B;
 	writel(0, pll->phy->pll_base + REG_DSI_7nm_PHY_PLL_SYSTEM_MUXES);
 	writel(data, pll->phy->base + REG_DSI_7nm_PHY_CMN_CTRL_0);
 	spin_unlock_irqrestore(&pll->pll_enable_lock, flags);
@@ -435,6 +439,8 @@ static void dsi_pll_enable_pll_bias(struct dsi_pll_7nm *pll)
 
 	data = readl(pll->phy->base + REG_DSI_7nm_PHY_CMN_CTRL_0);
 	data |= DSI_7nm_PHY_CMN_CTRL_0_PLL_SHUTDOWNB;
+	if (of_machine_is_compatible("lenovo,y900"))
+		data |= DSI_7nm_PHY_CMN_CTRL_0_DIGTOP_PWRDN_B;
 	writel(data, pll->phy->base + REG_DSI_7nm_PHY_CMN_CTRL_0);
 
 	writel(0xc0, pll->phy->pll_base + REG_DSI_7nm_PHY_PLL_SYSTEM_MUXES);
@@ -959,6 +965,49 @@ static void dsi_phy_hw_v4_0_lane_settings(struct msm_dsi_phy *phy)
 	}
 }
 
+static void y900_cphy_lane_override(struct msm_dsi_phy *phy)
+{
+	void __iomem *lane_base = phy->lane_base;
+	int i;
+
+	if (!phy->cphy_mode || !of_machine_is_compatible("lenovo,y900"))
+		return;
+
+	/*
+	 * The stock PHY node uses qcom,platform-lane-config =
+	 * <0x0a0a 0x0a0a 0x0a0a 0x0a0a 0x8a8a>.  In the v7.2 CPHY
+	 * encoding each lane contributes four bytes: CFG0, CFG1, CFG2,
+	 * CFG3.  The generic 7nm path does not consume this property and
+	 * programs the fields in a different layout.
+	 */
+	for (i = 0; i < 5; i++) {
+		writel(i == 4 ? 0x8a : 0x0a,
+		       lane_base + REG_DSI_7nm_PHY_LN_CFG0(i));
+		writel(i == 4 ? 0x8a : 0x0a,
+		       lane_base + REG_DSI_7nm_PHY_LN_CFG1(i));
+		writel(0x00, lane_base + REG_DSI_7nm_PHY_LN_CFG2(i));
+	}
+}
+
+static void y900_cphy_timing_override(void __iomem *base)
+{
+	/*
+	 * The stock DT's qcom,mdss-dsi-panel-phy-timings for the
+	 * nt36536e panel is [00 00 00 00 27 2b 0a 19 0a 02 04 00 00 00].
+	 * The generic CPHY calculator produces 00 01 01 02 27 2c 0a 1a 0b
+	 * 02 04 00 03 2e, which is not the panel's vendor timing set.
+	 */
+	static const u32 timings[] = {
+		0x00, 0x00, 0x00, 0x00, 0x27, 0x2b, 0x0a, 0x19,
+		0x0a, 0x02, 0x04, 0x00, 0x00, 0x00,
+	};
+	int i;
+
+	for (i = 0; i < ARRAY_SIZE(timings); i++)
+		writel(timings[i],
+		       base + REG_DSI_7nm_PHY_CMN_TIMING_CTRL_0 + i * 4);
+}
+
 static int dsi_7nm_phy_enable(struct msm_dsi_phy *phy,
 			      struct msm_dsi_phy_clk_request *clk_req)
 {
@@ -978,6 +1027,8 @@ static int dsi_7nm_phy_enable(struct msm_dsi_phy *phy,
 	u32 data;
 
 	DBG("");
+
+	y900_pr("Y900PHY7 enable id=%d cphy=%d\n", phy->id, phy->cphy_mode);
 
 	if (phy->cphy_mode)
 		ret = msm_dsi_cphy_timing_calc_v4(timing, clk_req);
@@ -1170,6 +1221,9 @@ static int dsi_7nm_phy_enable(struct msm_dsi_phy *phy,
 		writel(0x02, base + REG_DSI_7nm_PHY_CMN_TIMING_CTRL_9);
 		writel(0x04, base + REG_DSI_7nm_PHY_CMN_TIMING_CTRL_10);
 		writel(0x00, base + REG_DSI_7nm_PHY_CMN_TIMING_CTRL_11);
+
+		y900_pr("Y900PHY7 timing override id=%d\n", phy->id);
+		y900_cphy_timing_override(base);
 	} else {
 		writel(0x00, base + REG_DSI_7nm_PHY_CMN_TIMING_CTRL_0);
 		writel(timing->clk_zero, base + REG_DSI_7nm_PHY_CMN_TIMING_CTRL_1);
@@ -1191,6 +1245,7 @@ static int dsi_7nm_phy_enable(struct msm_dsi_phy *phy,
 
 	/* DSI lane settings */
 	dsi_phy_hw_v4_0_lane_settings(phy);
+	y900_cphy_lane_override(phy);
 
 	/*
 	 * The PLL clock is very likely already marked prepared: modeset runs

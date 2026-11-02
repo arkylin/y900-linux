@@ -311,44 +311,104 @@ static int csot_pp8807hb1_1_init_seq(struct mipi_dsi_multi_context *dsi_ctx)
 
 static int y900_boe_nt36536e_init_seq(struct mipi_dsi_multi_context *dsi_ctx)
 {
-	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xff, 0x23);
-	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xfb, 0x01);
-	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x89, 0xa4);
-	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x8b, 0xc1);
-	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xff, 0x2a);
-	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xfb, 0x01);
-	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xbc, 0x77, 0x07);
-	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xff, 0xf0);
-	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xfb, 0x01);
-	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xe6, 0x02);
-	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xff, 0x27);
-	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xfb, 0x01);
-	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xd0, 0x33);
-	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xd1, 0x05, 0x00);
-	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xde, 0x43);
-	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xdf, 0x02);
-	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xff, 0xd0);
-	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xfb, 0x01);
-	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x02, 0x42);
-	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x1c, 0xaa);
-	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x1d, 0x0a);
-	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xff, 0x10);
-	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xfb, 0x01);
-	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x3b, 0x03, 0x12, 0x1a, 0x04,
-				     0x04, 0x01, 0x80, 0x36, 0x36);
-	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x60, 0x00);
-	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x90, 0x03, 0x00);
-	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x91, 0xab, 0xa8, 0x00, 0x14,
-				     0xd2, 0x00, 0x00, 0x00, 0x02, 0x52, 0x00,
-				     0x0d, 0x05, 0x7a, 0x02, 0xdd);
-	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x92, 0x10, 0xf0);
-	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xb2, 0x91, 0x80);
-	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xb3, 0x40);
+	y900_pr("Y900YSEQ enter\n");
+	int dcs_count = 0;
+	/*
+	 * Stock 0x744 ("mojito boe nt36536e dsc 38 video") on-command.
+	 * The boot cmdline names the DVT2 node, but stock binds 0x744
+	 * (logs/018-.../session.md).  Use that real panel sequence verbatim;
+	 * the previous 32-command DVT2 subset omitted the source-driver and
+	 * porch setup and never produced a picture.
+	 */
+	dcs_count++; mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xff, 0x20);
+	dcs_count++; mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xfb, 0x01);
+	dcs_count++; mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x62, 0x25);
+	dcs_count++; mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x63, 0x94);
+	dcs_count++; mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xff, 0x24);
+	dcs_count++; mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xfb, 0x01);
+	dcs_count++; mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x5a, 0x03);
+	dcs_count++; mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x5b, 0x44);
+	dcs_count++; mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xff, 0x25);
+	dcs_count++; mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xfb, 0x01);
+	dcs_count++; mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x1f, 0x03);
+	dcs_count++; mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x20, 0x44);
+	dcs_count++; mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x26, 0x03);
+	dcs_count++; mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x27, 0x44);
+	dcs_count++; mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x33, 0x03);
+	dcs_count++; mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x34, 0x44);
+	dcs_count++; mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x48, 0x03);
+	dcs_count++; mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x49, 0x44);
+	dcs_count++; mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x50, 0x03);
+	dcs_count++; mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x51, 0x44);
+	dcs_count++; mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x61, 0x03);
+	dcs_count++; mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x62, 0x44);
+	dcs_count++; mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xff, 0x26);
+	dcs_count++; mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xfb, 0x01);
+	dcs_count++; mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x33, 0x72);
+	dcs_count++; mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x34, 0x96);
+	dcs_count++; mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x51, 0x03);
+	dcs_count++; mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x52, 0x46);
+	dcs_count++; mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x56, 0x03);
+	dcs_count++; mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x58, 0x46);
+	dcs_count++; mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x5b, 0x03);
+	dcs_count++; mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x5c, 0x46);
+	dcs_count++; mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x60, 0x03);
+	dcs_count++; mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x61, 0x46);
+	dcs_count++; mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x64, 0x03);
+	dcs_count++; mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x65, 0x46);
+	dcs_count++; mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x69, 0x03);
+	dcs_count++; mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x6a, 0x46);
+	dcs_count++; mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x72, 0x03);
+	dcs_count++; mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x73, 0x46);
+	dcs_count++; mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xa7, 0x04);
+
+	/* CABC and DSC setup */
+	dcs_count++; mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xff, 0x23);
+	dcs_count++; mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xfb, 0x01);
+	dcs_count++; mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x89, 0xa4);
+	dcs_count++; mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x8b, 0xc1);
+	dcs_count++; mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xff, 0x2a);
+	dcs_count++; mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xfb, 0x01);
+	dcs_count++; mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xbc, 0x77, 0x07);
+	dcs_count++; mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xff, 0xf0);
+	dcs_count++; mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xfb, 0x01);
+	dcs_count++; mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xe6, 0x02);
+	dcs_count++; mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xff, 0xd0);
+	dcs_count++; mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xfb, 0x01);
+	dcs_count++; mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x02, 0x42);
+	dcs_count++; mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x1c, 0xaa);
+	dcs_count++; mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x1d, 0x0a);
+	dcs_count++; mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xff, 0x27);
+	dcs_count++; mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xfb, 0x01);
+	dcs_count++; mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xd0, 0x33);
+	dcs_count++; mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xd1, 0x05);
+	dcs_count++; mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xde, 0x43);
+	dcs_count++; mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xdf, 0x02);
+	dcs_count++; mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xff, 0x10);
+
+	/* frame control and display on */
+	dcs_count++; mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xfb, 0x01);
+	dcs_count++; mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x3b,
+	                             0x03, 0x12, 0x1a, 0x04,
+	                             0x04, 0x01, 0x80, 0x36,
+	                             0x36);
+	dcs_count++; mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x60, 0x00);
+	dcs_count++; mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x90, 0x03, 0x00);
+	dcs_count++; mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x91,
+	                             0xab, 0xa8, 0x00, 0x14,
+	                             0xd2, 0x00, 0x00, 0x00,
+	                             0x02, 0x52, 0x00, 0x0d,
+	                             0x05, 0x7a, 0x02, 0xdd);
+	dcs_count++; mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x92, 0x10, 0xf0);
+	dcs_count++; mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xb2, 0x91, 0x80);
+	dcs_count++; mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xb3, 0x40);
 	mipi_dsi_msleep(dsi_ctx, 16);
-	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x11);
+	mipi_dsi_dcs_exit_sleep_mode_multi(dsi_ctx);
 	mipi_dsi_msleep(dsi_ctx, 105);
-	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x29);
+	mipi_dsi_dcs_set_display_on_multi(dsi_ctx);
 	mipi_dsi_msleep(dsi_ctx, 20);
+	y900_pr("Y900YSEQ count=%d\n", dcs_count);
+	y900_pr("Y900YSEQ done err=%d\n", dsi_ctx->accum_err);
 
 	return dsi_ctx->accum_err;
 }
@@ -474,6 +534,7 @@ static int novatek_probe(struct mipi_dsi_device *dsi)
 	if (!desc)
 		return -ENODEV;
 	ctx->desc = desc;
+	y900_dev_info(dev, "Y900DESC init_seq=%ps\n", desc->init_sequence);
 	ctx->dsc = *desc->dsc_cfg;
 	ctx->num_supplies = desc->num_supplies;
 	ctx->supplies = devm_kcalloc(dev, ctx->num_supplies,
@@ -607,8 +668,8 @@ static const struct panel_desc y900_boe_nt36536e_desc = {
 	.bpc = 10,
 	.lanes = 3,
 	.format = MIPI_DSI_FMT_RGB101010,
-	.mode_flags = MIPI_DSI_MODE_VIDEO | MIPI_DSI_CLOCK_NON_CONTINUOUS |
-		      MIPI_DSI_MODE_NO_EOT_PACKET | MIPI_DSI_MODE_VIDEO_BURST |
+	.mode_flags = MIPI_DSI_MODE_VIDEO |
+		      MIPI_DSI_MODE_VIDEO_BURST |
 		      MIPI_DSI_MODE_LPM | MIPI_DSI_MODE_DSC_ALL_SLICES_IN_PKT,
 	.dsc_cfg = &y900_boe_nt36536e_dsc_cfg,
 	.modes = y900_boe_nt36536e_modes,

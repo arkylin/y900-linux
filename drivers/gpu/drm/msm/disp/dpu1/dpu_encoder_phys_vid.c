@@ -5,6 +5,9 @@
 #define pr_fmt(fmt)	"[drm:%s:%d] " fmt, __func__, __LINE__
 #include "dpu_encoder_phys.h"
 #include "dpu_hw_interrupts.h"
+#if IS_ENABLED(CONFIG_DRM_MSM_DSI)
+#include "dsi.h"
+#endif
 #include "dpu_hw_merge3d.h"
 #include "dpu_core_irq.h"
 #include "dpu_formats.h"
@@ -452,8 +455,6 @@ static int dpu_encoder_phys_vid_control_vblank_irq(
 
 end:
 	mutex_unlock(&phys_enc->vblank_ctl_lock);
-	y900_pr("Y900VBC intf=%d enable=%d ret=%d refcnt=%d\n",
-		phys_enc->hw_intf->idx - INTF_0, enable, ret, refcount);
 	if (ret) {
 		DRM_ERROR("failed: id:%u intf:%d ret:%d enable:%d refcnt:%d\n",
 			  DRMID(phys_enc->parent),
@@ -681,9 +682,15 @@ static void dpu_encoder_phys_vid_handle_post_kickoff(
 	if (phys_enc->enable_state == DPU_ENC_ENABLING) {
 		trace_dpu_enc_phys_vid_post_kickoff(DRMID(phys_enc->parent),
 				    phys_enc->hw_intf->idx - INTF_0);
+#if IS_ENABLED(CONFIG_DRM_MSM_DSI)
+		/* INTF timing must be running before the DSI video engines start. */
+#endif
 		spin_lock_irqsave(phys_enc->enc_spinlock, lock_flags);
 		phys_enc->hw_intf->ops.enable_timing(phys_enc->hw_intf, 1);
 		spin_unlock_irqrestore(phys_enc->enc_spinlock, lock_flags);
+#if IS_ENABLED(CONFIG_DRM_MSM_DSI)
+		msm_dsi_manager_video_engine_enable();
+#endif
 		phys_enc->enable_state = DPU_ENC_ENABLED;
 	}
 }

@@ -5,9 +5,11 @@
  */
 
 #include <linux/clk-provider.h>
+#include <linux/delay.h>
 #include <linux/err.h>
 #include <linux/kernel.h>
 #include <linux/module.h>
+#include <linux/of.h>
 #include <linux/platform_device.h>
 #include <linux/regmap.h>
 #include <linux/pm_runtime.h>
@@ -1889,7 +1891,30 @@ MODULE_DEVICE_TABLE(of, disp_cc_sm8750_match_table);
 
 static int disp_cc_sm8750_probe(struct platform_device *pdev)
 {
-	return qcom_cc_probe(pdev, &disp_cc_sm8750_desc);
+	struct regmap *regmap;
+
+	regmap = qcom_cc_map(pdev, &disp_cc_sm8750_desc);
+	if (IS_ERR(regmap))
+		return PTR_ERR(regmap);
+
+	/*
+	 * The bootloader leaves MDSS/PLLs running.  Resetting the three
+	 * dispcc block resets here, before qcom_cc_really_probe() programs
+	 * the PLLs, brings the display block up from a known-zero state.
+	 * Without it the DSI command engine can latch the dynamic pclk
+	 * domain and never complete a command DMA transfer.
+	 */
+	if (of_machine_is_compatible("lenovo,y900")) {
+		regmap_write(regmap, 0x8000, 0x1);
+		regmap_write(regmap, 0xa000, 0x1);
+		regmap_write(regmap, 0xc000, 0x1);
+		msleep(50);
+		regmap_write(regmap, 0xc000, 0x0);
+		regmap_write(regmap, 0xa000, 0x0);
+		regmap_write(regmap, 0x8000, 0x0);
+	}
+
+	return qcom_cc_really_probe(&pdev->dev, &disp_cc_sm8750_desc, regmap);
 }
 
 static struct platform_driver disp_cc_sm8750_driver = {

@@ -129,6 +129,7 @@ static int enable_phy(struct msm_dsi *msm_dsi,
 	bool is_bonded_dsi = IS_BONDED_DSI();
 
 	msm_dsi_host_get_phy_clk_req(msm_dsi->host, &clk_req, is_bonded_dsi);
+	pr_info("Y900PHYEN enable_phy id=%d bonded=%d\n", msm_dsi->id, is_bonded_dsi);
 
 	return msm_dsi_phy_enable(msm_dsi->phy, &clk_req, shared_timings);
 }
@@ -148,6 +149,7 @@ dsi_mgr_phy_enable(int id,
 	 * and enable both PHYs before any PLL clock operation.
 	 */
 	if (IS_BONDED_DSI() && mdsi && sdsi) {
+		pr_info("Y900PHYEN mgr id=%d master=%d slave=%d\n", id, mdsi->id, sdsi->id);
 		if (!mdsi->phy_enabled && !sdsi->phy_enabled) {
 			msm_dsi_host_reset_phy(mdsi->host);
 			msm_dsi_host_reset_phy(sdsi->host);
@@ -221,6 +223,8 @@ static int dsi_mgr_bridge_power_on(struct drm_bridge *bridge)
 
 	DBG("id=%d", id);
 
+	pr_info("Y900PWR id=%d bonded=%d\n", id, is_bonded_dsi);
+
 	ret = dsi_mgr_phy_enable(id, phy_shared_timings);
 	if (ret)
 		goto phy_en_fail;
@@ -288,6 +292,9 @@ static void dsi_mgr_bridge_pre_enable(struct drm_bridge *bridge,
 
 	DBG("id=%d", id);
 
+	pr_info("Y900PRE id=%d bonded=%d master=%d\n", id, is_bonded_dsi,
+		msm_dsim_glb.master_dsi_link_id);
+
 	/* Do nothing with the host if it is slave-DSI in case of bonded DSI */
 	if (is_bonded_dsi && !IS_MASTER_DSI_LINK(id))
 		return;
@@ -330,6 +337,19 @@ void msm_dsi_manager_tpg_enable(void)
 		msm_dsi_host_test_pattern_en(m_dsi->host);
 		if (IS_BONDED_DSI() && s_dsi)
 			msm_dsi_host_test_pattern_en(s_dsi->host);
+	}
+}
+
+void msm_dsi_manager_video_engine_enable(void)
+{
+	int i;
+
+	for (i = 0; i < DSI_MAX; i++) {
+		struct msm_dsi *dsi = dsi_mgr_get_dsi(i);
+
+		if (!dsi || !dsi->host)
+			continue;
+		msm_dsi_host_video_engine_enable(dsi->host);
 	}
 }
 
