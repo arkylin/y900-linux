@@ -1208,6 +1208,19 @@ static int dsi_7nm_phy_enable(struct msm_dsi_phy *phy,
 		return ret;
 	}
 
+	/*
+	 * msm_dsi_host_reset_phy() clears CMN_CLK_CFG1, including the CPHY
+	 * DSICLK mux selected during clock registration.  The master PLL
+	 * restores its cached CLK_CFG1 state in msm_dsi_phy_enable(), but the
+	 * slave PLL is explicitly excluded from that restore.  Re-select the
+	 * post-divider here for both CPHY PHYs, matching the vendor
+	 * dsi_pll_3nm_program_slave() path.
+	 */
+	if (phy->cphy_mode)
+		dsi_pll_cmn_clk_cfg1_update(pll,
+			DSI_7nm_PHY_CMN_CLK_CFG1_DSICLK_SEL__MASK,
+			DSI_7nm_PHY_CMN_CLK_CFG1_DSICLK_SEL(3));
+
 	/* DSI PHY timings */
 	if (phy->cphy_mode) {
 		writel(0x00, base + REG_DSI_7nm_PHY_CMN_TIMING_CTRL_0);
