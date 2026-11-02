@@ -1102,7 +1102,13 @@ static void dsi_timing_setup(struct msm_dsi_host *msm_host, bool is_bonded_dsi)
 			return;
 		}
 
-		dsc->pic_width = mode->hdisplay;
+		/*
+		 * In bonded DSI mode each controller owns half of the panel and
+		 * each DSC encoder is programmed for that half.  Keep the PPS and
+		 * DCE picture width per-link, not the global DRM width.
+		 */
+		dsc->pic_width = is_bonded_dsi ? mode->hdisplay / 2 :
+				 mode->hdisplay;
 		dsc->pic_height = mode->vdisplay;
 		DBG("Mode %dx%d\n", dsc->pic_width, dsc->pic_height);
 
