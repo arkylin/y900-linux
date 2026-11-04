@@ -280,7 +280,7 @@ static void dpu_encoder_phys_vid_setup_timing_engine(
 	struct dpu_hw_intf_cfg intf_cfg = { 0 };
 
 	drm_mode_init(&mode, &phys_enc->cached_mode);
-	pr_err("Y900SETUP intf_idx=%d intf=%px merge=%d mode=%d\n",
+	y900_pr("Y900SETUP intf_idx=%d intf=%px merge=%d mode=%d\n",
 	       phys_enc->hw_intf ? phys_enc->hw_intf->idx : -1,
 	       phys_enc->hw_intf,
 	       dpu_encoder_is_dsc_merge(phys_enc->parent),

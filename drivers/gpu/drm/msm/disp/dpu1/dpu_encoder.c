@@ -17,6 +17,7 @@
 #include <drm/drm_file.h>
 #include <drm/drm_probe_helper.h>
 #include <drm/drm_framebuffer.h>
+#include <linux/y900_trace.h>
 
 #include "msm_drv.h"
 #include "dpu_kms.h"
@@ -1272,7 +1273,7 @@ static void dpu_encoder_virt_atomic_mode_set(struct drm_encoder *drm_enc,
 	 * mapped to PP 1:1. Let's calculate the stride with pipe/INTF
 	 */
 	num_pp_per_intf = num_pp / dpu_enc->num_phys_encs;
-	pr_err("Y900MODE num_pp=%d num_dsc=%d phys=%d stride=%d ctl=%d\n",
+	y900_pr("Y900MODE num_pp=%d num_dsc=%d phys=%d stride=%d ctl=%d\n",
 	       num_pp, num_dsc, dpu_enc->num_phys_encs, num_pp_per_intf,
 	       num_ctl);
 
@@ -1280,7 +1281,7 @@ static void dpu_encoder_virt_atomic_mode_set(struct drm_encoder *drm_enc,
 		struct dpu_encoder_phys *phys = dpu_enc->phys_encs[i];
 
 		phys->hw_pp = dpu_enc->hw_pp[num_pp_per_intf * i];
-		pr_err("Y900PHYS i=%d pp=%d role=%d intf=%d\n", i,
+		y900_pr("Y900PHYS i=%d pp=%d role=%d intf=%d\n", i,
 		       phys->hw_pp ? phys->hw_pp->idx - PINGPONG_0 : -1,
 		       phys->split_role,
 		       phys->hw_intf ? phys->hw_intf->idx - INTF_0 : -1);
@@ -2116,7 +2117,7 @@ static void dpu_encoder_prep_dsc(struct dpu_encoder_virt *dpu_enc,
 		num_dsc++;
 	}
 
-	pr_err("Y900DSCP slice=%dx%d count=%d bpp=%d bpc=%d pic=%dx%d\n",
+	y900_pr("Y900DSCP slice=%dx%d count=%d bpp=%d bpc=%d pic=%dx%d\n",
 	       dsc->slice_width, dsc->slice_height, dsc->slice_count,
 	       dsc->bits_per_pixel, dsc->bits_per_component,
 	       dsc->pic_width, dsc->pic_height);
@@ -2137,7 +2138,7 @@ static void dpu_encoder_prep_dsc(struct dpu_encoder_virt *dpu_enc,
 							 num_active_ss_per_enc);
 
 	for (i = 0; i < num_dsc; i++) {
-		pr_err("Y900DSC i=%d dsc=%d pp=%d\n", i,
+		y900_pr("Y900DSC i=%d dsc=%d pp=%d\n", i,
 		       hw_dsc[i]->idx - DSC_0, hw_pp[i]->idx - PINGPONG_0);
 		dpu_encoder_dsc_pipe_cfg(ctl, hw_dsc[i], hw_pp[i],
 					 dsc, dsc_common_mode, initial_lines);

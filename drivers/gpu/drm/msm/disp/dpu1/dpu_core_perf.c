@@ -11,6 +11,7 @@
 #include <linux/sort.h>
 #include <linux/clk.h>
 #include <linux/bitmap.h>
+#include <linux/y900_trace.h>
 
 #include "dpu_kms.h"
 #include "dpu_trace.h"
@@ -73,7 +74,7 @@ static u64 _dpu_core_perf_calc_bw(const struct dpu_perf_cfg *perf_cfg,
 		crtc_plane_bw += pstate->plane_fetch_bw;
 	}
 
-	pr_err("Y900BWSUM crtc%d raw=%llu\n", crtc->base.id,
+	y900_pr("Y900BWSUM crtc%d raw=%llu\n", crtc->base.id,
 	       (unsigned long long)crtc_plane_bw);
 	bw_factor = perf_cfg->bw_inefficiency_factor;
 	if (bw_factor) {
@@ -134,7 +135,7 @@ static void _dpu_core_perf_calc_crtc(const struct dpu_core_perf *core_perf,
 	}
 
 	perf->bw_ctl = _dpu_core_perf_calc_bw(perf_cfg, crtc);
-	pr_err("Y900BWCALC crtc%d bw_ctl=%llu\n", crtc->base.id,
+	y900_pr("Y900BWCALC crtc%d bw_ctl=%llu\n", crtc->base.id,
 	       (unsigned long long)perf->bw_ctl);
 	perf->max_per_pipe_ib = perf_cfg->min_dram_ib;
 	perf->core_clk_rate = _dpu_core_perf_calc_clk(perf_cfg, crtc, state);
@@ -157,7 +158,7 @@ static void dpu_core_perf_aggregate(struct drm_device *ddev,
 			struct dpu_crtc_state *y900_st =
 				tmp_crtc->state ? to_dpu_crtc_state(tmp_crtc->state) : NULL;
 
-			pr_err("Y900AGG crtc%d en=%d ct=%d st=%d bw=%llu\n",
+			y900_pr("Y900AGG crtc%d en=%d ct=%d st=%d bw=%llu\n",
 			       tmp_crtc->base.id, tmp_crtc->enabled,
 			       dpu_crtc_get_client_type(tmp_crtc), y900_st != NULL,
 			       y900_st ? (unsigned long long)y900_st->new_perf.bw_ctl : 0ULL);
@@ -170,7 +171,7 @@ static void dpu_core_perf_aggregate(struct drm_device *ddev,
 						    dpu_cstate->new_perf.max_per_pipe_ib);
 
 			perf->bw_ctl += dpu_cstate->new_perf.bw_ctl;
-			pr_err("Y900PERF crtc%d bw=%llu ib=%llu\n",
+			y900_pr("Y900PERF crtc%d bw=%llu ib=%llu\n",
 			       tmp_crtc->base.id,
 			       (unsigned long long)dpu_cstate->new_perf.bw_ctl,
 			       (unsigned long long)dpu_cstate->new_perf.max_per_pipe_ib);
@@ -232,7 +233,7 @@ int dpu_core_perf_crtc_check(struct drm_crtc *crtc,
 	bw = DIV_ROUND_UP_ULL(perf.bw_ctl, 1000);
 	DRM_DEBUG_ATOMIC("calculated bandwidth=%uk\n", bw);
 
-	pr_err("Y900BWCHK crtc%d bw=%u thr=%u\n", crtc->base.id, bw,
+	y900_pr("Y900BWCHK crtc%d bw=%u thr=%u\n", crtc->base.id, bw,
 	       kms->perf.perf_cfg->max_bw_high);
 	threshold = kms->perf.perf_cfg->max_bw_high;
 

@@ -18,6 +18,7 @@
 #include <drm/drm_gem_atomic_helper.h>
 
 #include <linux/soc/qcom/ubwc.h>
+#include <linux/y900_trace.h>
 
 #include "msm_drv.h"
 #include "dpu_kms.h"
@@ -1605,7 +1606,7 @@ static void dpu_plane_sspp_atomic_update(struct drm_plane *plane,
 
 			if (y900_bw_dbg < 8) {
 				y900_bw_dbg++;
-				pr_err("Y900BW pipe%d src=%dx%d dst=%dx%d\n", i,
+				y900_pr("Y900BW pipe%d src=%dx%d dst=%dx%d\n", i,
 				       drm_rect_width(&pstate->pipe_cfg[i].src_rect),
 				       drm_rect_height(&pstate->pipe_cfg[i].src_rect),
 				       drm_rect_width(&pstate->pipe_cfg[i].dst_rect),
