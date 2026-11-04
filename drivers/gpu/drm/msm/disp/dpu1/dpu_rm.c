@@ -382,9 +382,12 @@ static int _dpu_rm_reserve_lms(struct dpu_rm *rm,
 		if (!_dpu_rm_check_lm_and_get_connected_blks(rm, global_state,
 				crtc_id, i, &pp_idx[lm_count],
 				&dspp_idx[lm_count], topology)) {
+			pr_err("Y900LM lm=%d FAIL\n", i);
 			continue;
 		}
 
+		pr_err("Y900LM lm=%d OK count=%d pp=%d\n", i, lm_count,
+		       pp_idx[lm_count]);
 		++lm_count;
 
 		/* Valid primary mixer found, find matching peers */

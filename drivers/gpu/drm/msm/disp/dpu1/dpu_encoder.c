@@ -55,7 +55,7 @@
 #define MAX_PHYS_ENCODERS_PER_VIRTUAL \
 	(MAX_H_TILES_PER_DISPLAY * NUM_PHYS_ENCODER_TYPES)
 
-#define MAX_CHANNELS_PER_ENC 2
+#define MAX_CHANNELS_PER_ENC 4
 #define MAX_CWB_PER_ENC 2
 
 #define IDLE_SHORT_TIMEOUT	1
@@ -185,6 +185,7 @@ struct dpu_encoder_virt {
 	struct dpu_hw_pingpong *hw_pp[MAX_CHANNELS_PER_ENC];
 	struct dpu_hw_cwb *hw_cwb[MAX_CWB_PER_ENC];
 	struct dpu_hw_dsc *hw_dsc[MAX_CHANNELS_PER_ENC];
+	bool dsc_merge;
 
 	unsigned int dsc_mask;
 	unsigned int cwb_mask;
@@ -619,6 +620,27 @@ void dpu_encoder_helper_split_config(
  * dpu_encoder_use_dsc_merge - returns true if the encoder uses DSC merge topology.
  * @drm_enc:    Pointer to previously created drm encoder structure
  */
+bool dpu_encoder_is_dsc_merge(struct drm_encoder *drm_enc)
+{
+	return to_dpu_encoder_virt(drm_enc)->dsc_merge;
+}
+
+
+bool dpu_encoder_all_phys_enabled(struct drm_encoder *drm_enc)
+{
+	struct dpu_encoder_virt *dpu_enc = to_dpu_encoder_virt(drm_enc);
+	int i;
+
+	if (!dpu_enc->num_phys_encs)
+		return false;
+
+	for (i = 0; i < dpu_enc->num_phys_encs; i++)
+		if (dpu_enc->phys_encs[i]->enable_state != DPU_ENC_ENABLED)
+			return false;
+
+	return true;
+}
+
 bool dpu_encoder_use_dsc_merge(struct drm_encoder *drm_enc)
 {
 	struct dpu_encoder_virt *dpu_enc = to_dpu_encoder_virt(drm_enc);
@@ -686,7 +708,11 @@ void dpu_encoder_update_topology(struct drm_encoder *drm_enc,
 		 */
 		WARN(topology->num_intf > 2,
 		     "DSC topology cannot support more than 2 interfaces\n");
-		if (topology->num_intf >= 2 || dpu_kms->catalog->dsc_count >= 2)
+		if (topology->num_intf >= 2 &&
+		    dpu_kms->catalog->dsc_count >= 4)
+			topology->num_dsc = 4;
+		else if (topology->num_intf >= 2 ||
+			 dpu_kms->catalog->dsc_count >= 2)
 			topology->num_dsc = 2;
 		else
 			topology->num_dsc = 1;
@@ -1229,6 +1255,8 @@ static void dpu_encoder_virt_atomic_mode_set(struct drm_encoder *drm_enc,
 
 	dpu_enc->dsc_mask = dsc_mask;
 
+	dpu_enc->dsc_merge = dpu_encoder_use_dsc_merge(&dpu_enc->base);
+
 	if ((dpu_enc->disp_info.intf_type == INTF_WB && conn_state->writeback_job) ||
 	    dpu_enc->disp_info.intf_type == INTF_DP) {
 		struct dpu_hw_blk *hw_cdm = NULL;
@@ -1244,11 +1272,18 @@ static void dpu_encoder_virt_atomic_mode_set(struct drm_encoder *drm_enc,
 	 * mapped to PP 1:1. Let's calculate the stride with pipe/INTF
 	 */
 	num_pp_per_intf = num_pp / dpu_enc->num_phys_encs;
+	pr_err("Y900MODE num_pp=%d num_dsc=%d phys=%d stride=%d ctl=%d\n",
+	       num_pp, num_dsc, dpu_enc->num_phys_encs, num_pp_per_intf,
+	       num_ctl);
 
 	for (i = 0; i < dpu_enc->num_phys_encs; i++) {
 		struct dpu_encoder_phys *phys = dpu_enc->phys_encs[i];
 
 		phys->hw_pp = dpu_enc->hw_pp[num_pp_per_intf * i];
+		pr_err("Y900PHYS i=%d pp=%d role=%d intf=%d\n", i,
+		       phys->hw_pp ? phys->hw_pp->idx - PINGPONG_0 : -1,
+		       phys->split_role,
+		       phys->hw_intf ? phys->hw_intf->idx - INTF_0 : -1);
 		if (!phys->hw_pp) {
 			DPU_ERROR_ENC(dpu_enc,
 				"no pp block assigned at idx: %d\n", i);
@@ -2081,6 +2116,11 @@ static void dpu_encoder_prep_dsc(struct dpu_encoder_virt *dpu_enc,
 		num_dsc++;
 	}
 
+	pr_err("Y900DSCP slice=%dx%d count=%d bpp=%d bpc=%d pic=%dx%d\n",
+	       dsc->slice_width, dsc->slice_height, dsc->slice_count,
+	       dsc->bits_per_pixel, dsc->bits_per_component,
+	       dsc->pic_width, dsc->pic_height);
+
 	dsc_common_mode = 0;
 	if (num_dsc > 1)
 		dsc_common_mode |= DSC_MODE_SPLIT_PANEL;
@@ -2096,9 +2136,12 @@ static void dpu_encoder_prep_dsc(struct dpu_encoder_virt *dpu_enc,
 	initial_lines = dpu_encoder_dsc_initial_line_calc(dsc, dsc_common_mode,
 							 num_active_ss_per_enc);
 
-	for (i = 0; i < num_dsc; i++)
+	for (i = 0; i < num_dsc; i++) {
+		pr_err("Y900DSC i=%d dsc=%d pp=%d\n", i,
+		       hw_dsc[i]->idx - DSC_0, hw_pp[i]->idx - PINGPONG_0);
 		dpu_encoder_dsc_pipe_cfg(ctl, hw_dsc[i], hw_pp[i],
 					 dsc, dsc_common_mode, initial_lines);
+	}
 }
 
 /**
@@ -2213,6 +2256,9 @@ void dpu_encoder_kickoff(struct drm_encoder *drm_enc)
 		if (phys->ops.handle_post_kickoff)
 			phys->ops.handle_post_kickoff(phys);
 	}
+
+	/* Both INTFs are timing-configured; start the DSI video engines once. */
+	dpu_encoder_phys_vid_start_video_engines();
 
 	DPU_ATRACE_END("encoder_kickoff");
 }

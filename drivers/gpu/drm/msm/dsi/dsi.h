@@ -56,6 +56,7 @@ int msm_dsi_manager_register(struct msm_dsi *msm_dsi);
 void msm_dsi_manager_unregister(struct msm_dsi *msm_dsi);
 void msm_dsi_manager_tpg_enable(void);
 void msm_dsi_manager_video_engine_enable(void);
+void msm_dsi_manager_video_engine_enable_link(int id);
 
 /* dsi host */
 struct msm_dsi_host;

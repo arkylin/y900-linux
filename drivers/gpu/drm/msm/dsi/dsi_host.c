@@ -1998,8 +1998,14 @@ static int dsi_populate_dsc_params(struct msm_dsi_host *msm_host, struct drm_dsc
 	drm_dsc_set_const_params(dsc);
 	drm_dsc_set_rc_buf_thresh(dsc);
 
-	/* DPU supports only pre-SCR panels */
-	ret = drm_dsc_setup_rc_params(dsc, DRM_DSC_1_1_PRE_SCR);
+	/*
+	 * DSC 1.2 RGB (444) uses the SCR RC table.  The vendor encoder
+	 * additionally derives first_line_bpg_offset from slice_height for
+	 * 1.2; the panel decoder is programmed with the same PPS value.
+	 */
+	ret = drm_dsc_setup_rc_params(dsc,
+		dsc->dsc_version_minor == 0x2 ?
+		DRM_DSC_1_2_444 : DRM_DSC_1_1_PRE_SCR);
 	if (ret) {
 		DRM_DEV_ERROR(&msm_host->pdev->dev, "could not find DSC RC parameters\n");
 		return ret;
@@ -2007,6 +2013,27 @@ static int dsi_populate_dsc_params(struct msm_dsi_host *msm_host, struct drm_dsc
 
 	dsc->initial_scale_value = drm_dsc_initial_scale_value(dsc);
 	dsc->line_buf_depth = dsc->bits_per_component + 1;
+
+	if (dsc->dsc_version_minor == 0x2 &&
+	    !dsc->native_422 && !dsc->native_420) {
+		u8 bpp = dsc->bits_per_pixel >> 4;
+		u8 uncompressed_bpg_rate = (3 * bpp + 2) * 3;
+		u8 bpg_offset;
+
+		if (dsc->slice_height < 8)
+			bpg_offset = 2 * (dsc->slice_height - 1);
+		else if (dsc->slice_height < 20)
+			bpg_offset = 12;
+		else if (dsc->slice_height <= 30)
+			bpg_offset = 13;
+		else if (dsc->slice_height < 42)
+			bpg_offset = 14;
+		else
+			bpg_offset = 15;
+
+		dsc->first_line_bpg_offset =
+			min(bpg_offset, uncompressed_bpg_rate - 3 * bpp);
+	}
 
 	return drm_dsc_compute_rc_parameters(dsc);
 }

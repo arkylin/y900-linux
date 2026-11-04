@@ -280,6 +280,11 @@ static void dpu_encoder_phys_vid_setup_timing_engine(
 	struct dpu_hw_intf_cfg intf_cfg = { 0 };
 
 	drm_mode_init(&mode, &phys_enc->cached_mode);
+	pr_err("Y900SETUP intf_idx=%d intf=%px merge=%d mode=%d\n",
+	       phys_enc->hw_intf ? phys_enc->hw_intf->idx : -1,
+	       phys_enc->hw_intf,
+	       dpu_encoder_is_dsc_merge(phys_enc->parent),
+	       phys_enc->intf_mode);
 
 	if (!phys_enc->hw_ctl->ops.setup_intf_cfg) {
 		DPU_ERROR("invalid encoder %d\n", phys_enc != NULL);
@@ -670,6 +675,13 @@ static void dpu_encoder_phys_vid_disable(struct dpu_encoder_phys *phys_enc)
 	phys_enc->enable_state = DPU_ENC_DISABLED;
 }
 
+void dpu_encoder_phys_vid_start_video_engines(void)
+{
+#if IS_ENABLED(CONFIG_DRM_MSM_DSI)
+	msm_dsi_manager_video_engine_enable();
+#endif
+}
+
 static void dpu_encoder_phys_vid_handle_post_kickoff(
 		struct dpu_encoder_phys *phys_enc)
 {
@@ -682,15 +694,20 @@ static void dpu_encoder_phys_vid_handle_post_kickoff(
 	if (phys_enc->enable_state == DPU_ENC_ENABLING) {
 		trace_dpu_enc_phys_vid_post_kickoff(DRMID(phys_enc->parent),
 				    phys_enc->hw_intf->idx - INTF_0);
-#if IS_ENABLED(CONFIG_DRM_MSM_DSI)
-		/* INTF timing must be running before the DSI video engines start. */
-#endif
 		spin_lock_irqsave(phys_enc->enc_spinlock, lock_flags);
-		phys_enc->hw_intf->ops.enable_timing(phys_enc->hw_intf, 1);
+		/*
+		 * In a split-DSI panel the slave INTF must not run its own DPU
+		 * timing engine; vendor selects the master DPU timing through
+		 * INTF_DPU_SYNC_CTRL.  Running both independently leaves a
+		 * one-line phase error at the center seam.
+		 */
+		if (phys_enc->split_role == ENC_ROLE_SLAVE &&
+		    phys_enc->hw_intf->ops.enable_dpu_sync_ctrl)
+			phys_enc->hw_intf->ops.enable_dpu_sync_ctrl(
+				phys_enc->hw_intf, true);
+		else
+			phys_enc->hw_intf->ops.enable_timing(phys_enc->hw_intf, 1);
 		spin_unlock_irqrestore(phys_enc->enc_spinlock, lock_flags);
-#if IS_ENABLED(CONFIG_DRM_MSM_DSI)
-		msm_dsi_manager_video_engine_enable();
-#endif
 		phys_enc->enable_state = DPU_ENC_ENABLED;
 	}
 }

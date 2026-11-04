@@ -201,7 +201,7 @@ static int dpu_crtc_get_lm_crc(struct drm_crtc *crtc,
 		struct dpu_crtc_state *crtc_state)
 {
 	struct dpu_crtc_mixer *m;
-	u32 crcs[CRTC_DUAL_MIXERS];
+	u32 crcs[MAX_CHANNELS_PER_CRTC];
 
 	int rc = 0;
 	int i;
@@ -474,6 +474,8 @@ static void _dpu_crtc_blend_setup_mixer(struct drm_crtc *crtc,
 			head_pipe_in_stage = stage * PIPES_PER_STAGE;
 			for (i = 0; i < PIPES_PER_STAGE; i++) {
 				pipe_idx = i + head_pipe_in_stage;
+				if (!drm_rect_width(&pstate->pipe_cfg[pipe_idx].src_rect))
+					continue;
 				if (!pstate->pipe[pipe_idx].sspp)
 					continue;
 				lms_in_pair = min(cstate->num_mixers - (stage * PIPES_PER_STAGE),
@@ -530,6 +532,8 @@ static void _dpu_crtc_blend_setup(struct drm_crtc *crtc)
 	DRM_DEBUG_ATOMIC("%s\n", dpu_crtc->name);
 
 	for (i = 0; i < cstate->num_mixers; i++) {
+		if (!mixer[i].lm_ctl || !mixer[i].hw_lm)
+			continue;
 		mixer[i].mixer_op_mode = 0;
 		if (mixer[i].lm_ctl->ops.clear_all_blendstages)
 			mixer[i].lm_ctl->ops.clear_all_blendstages(
@@ -905,6 +909,10 @@ static void dpu_crtc_atomic_begin(struct drm_crtc *crtc,
 	struct dpu_crtc_state *cstate = to_dpu_crtc_state(crtc->state);
 	struct drm_encoder *encoder;
 
+	pr_err("Y900SZ mixers=%zu mixer=%zu state=%zu n=%d\n",
+	       sizeof(cstate->mixers), sizeof(struct dpu_crtc_mixer),
+	       sizeof(*cstate), cstate->num_mixers);
+
 	if (!crtc->state->enable) {
 		DRM_DEBUG_ATOMIC("crtc%d -> enable %d, skip atomic_begin\n",
 				crtc->base.id, crtc->state->enable);
@@ -913,6 +921,15 @@ static void dpu_crtc_atomic_begin(struct drm_crtc *crtc,
 
 	DRM_DEBUG_ATOMIC("crtc%d\n", crtc->base.id);
 
+	pr_err("Y900PTR2 state=%px cstate=%px mix=%px n=%d\n",
+	       crtc->state, cstate, &cstate->mixers[0],
+	       cstate->num_mixers);
+	pr_err("Y900MIX n=%d lm=%px/%px/%px/%px ctl=%px/%px/%px/%px\n",
+	       cstate->num_mixers,
+	       cstate->mixers[0].hw_lm, cstate->mixers[1].hw_lm,
+	       cstate->mixers[2].hw_lm, cstate->mixers[3].hw_lm,
+	       cstate->mixers[0].lm_ctl, cstate->mixers[1].lm_ctl,
+	       cstate->mixers[2].lm_ctl, cstate->mixers[3].lm_ctl);
 	_dpu_crtc_check_and_setup_lm_bounds(crtc, crtc->state);
 
 	/* encoder will trigger pending mask now */
@@ -962,6 +979,7 @@ static void dpu_crtc_atomic_flush(struct drm_crtc *crtc,
 	cstate = to_dpu_crtc_state(crtc->state);
 	dev = crtc->dev;
 	priv = dev->dev_private;
+	y900_pr("Y900FLSHDBG mixers=%d\n", cstate->num_mixers);
 
 	if (crtc->index >= ARRAY_SIZE(priv->kms->event_thread)) {
 		DPU_ERROR("invalid crtc index[%d]\n", crtc->index);
@@ -1267,6 +1285,17 @@ static void dpu_crtc_disable(struct drm_crtc *crtc,
 	pm_runtime_put_sync(crtc->dev->dev);
 }
 
+/*
+ * The bootloader leaves the panel running, so the first fbdev commit is
+ * normally a fastset (mode_changed == 0).  That skips
+ * drm_atomic_helper_commit_modeset_enables(), and with it the encoder
+ * atomic_mode_set()/atomic_enable() pair that programs the DSI timing and
+ * the DSC merge topology.  Force exactly one full modeset on the first
+ * commit that has an encoder attached, while the bootloader's video stream
+ * is still alive and panel init commands can complete.
+ */
+static bool y900_first_modeset_pending = true;
+
 static void dpu_crtc_enable(struct drm_crtc *crtc,
 		struct drm_atomic_commit *state)
 {
@@ -1295,6 +1324,12 @@ static void dpu_crtc_enable(struct drm_crtc *crtc,
 
 	trace_dpu_crtc_enable(DRMID(crtc), true, dpu_crtc);
 	dpu_crtc->enabled = true;
+
+	if (y900_first_modeset_pending && crtc->state->encoder_mask) {
+		y900_first_modeset_pending = false;
+		pr_err("Y900FIRST full modeset committed encoder_mask=%#x\n",
+		       crtc->state->encoder_mask);
+	}
 
 	if (!old_crtc_state->self_refresh_active) {
 		drm_for_each_encoder_mask(encoder, crtc->dev, crtc->state->encoder_mask)
@@ -1374,7 +1409,6 @@ static int dpu_crtc_reassign_planes(struct drm_crtc *crtc, struct drm_crtc_state
 	return dpu_crtc_assign_planes(crtc, crtc_state);
 }
 
-#define MAX_CHANNELS_PER_CRTC PIPES_PER_PLANE
 #define MAX_HDISPLAY_SPLIT 1080
 
 static struct msm_display_topology dpu_crtc_get_topology(
@@ -1414,7 +1448,9 @@ static struct msm_display_topology dpu_crtc_get_topology(
 	 * (mode->hdisplay > MAX_HDISPLAY_SPLIT) check.
 	 */
 
-	if (topology.num_intf == 2 && !topology.cwb_enabled)
+	if (topology.num_dsc == 4)
+		topology.num_lm = 4;
+	else if (topology.num_intf == 2 && !topology.cwb_enabled)
 		topology.num_lm = 2;
 	else if (topology.num_dsc == 2)
 		topology.num_lm = 2;
@@ -1427,12 +1463,24 @@ static struct msm_display_topology dpu_crtc_get_topology(
 	if (crtc_state->ctm || crtc_state->gamma_lut)
 		topology.num_dspp = topology.num_lm;
 
+	{
+		static bool y900_topo_done;
+
+		if (!y900_topo_done) {
+			y900_topo_done = true;
+			y900_pr("Y900TOPO lm=%d dsc=%d intf=%d cwb=%d\n",
+				topology.num_lm, topology.num_dsc,
+				topology.num_intf, topology.cwb_enabled);
+		}
+	}
+
 	return topology;
 }
 
 static int dpu_crtc_assign_resources(struct drm_crtc *crtc,
 				     struct drm_crtc_state *crtc_state)
 {
+	pr_err("Y900ASG enter\n");
 	struct dpu_hw_blk *hw_ctl[MAX_CHANNELS_PER_CRTC];
 	struct dpu_hw_blk *hw_lm[MAX_CHANNELS_PER_CRTC];
 	struct dpu_hw_blk *hw_dspp[MAX_CHANNELS_PER_CRTC];
@@ -1450,14 +1498,19 @@ static int dpu_crtc_assign_resources(struct drm_crtc *crtc,
 	if (IS_ERR(global_state))
 		return PTR_ERR(global_state);
 
+	y900_pr("Y900CHECK enable=%d\n", crtc_state->enable);
 	dpu_rm_release(global_state, crtc);
 
-	if (!crtc_state->enable)
+	if (!crtc_state->enable && !crtc_state->active)
 		return 0;
 
 	topology = dpu_crtc_get_topology(crtc, dpu_kms, crtc_state);
+	pr_err("Y900ASG lm=%d dsc=%d intf=%d\n", topology.num_lm,
+	       topology.num_dsc, topology.num_intf);
 	ret = dpu_rm_reserve(&dpu_kms->rm, global_state,
 			     crtc_state->crtc, &topology);
+	pr_err("Y900RM ret=%d lm=%d dsc=%d intf=%d\n", ret, topology.num_lm,
+	       topology.num_dsc, topology.num_intf);
 	if (ret)
 		return ret;
 
@@ -1476,16 +1529,37 @@ static int dpu_crtc_assign_resources(struct drm_crtc *crtc,
 						 DPU_HW_BLK_DSPP, hw_dspp,
 						 ARRAY_SIZE(hw_dspp));
 
-	for (i = 0; i < num_lm; i++) {
-		int ctl_idx = (i < num_ctl) ? i : (num_ctl-1);
+	pr_err("Y900PTR state=%px cstate=%px mix=%px\n",
+	       crtc_state, cstate, &cstate->mixers[0]);
+	memset(cstate->mixers, 0, sizeof(cstate->mixers));
 
-		cstate->mixers[i].hw_lm = to_dpu_hw_mixer(hw_lm[i]);
-		cstate->mixers[i].lm_ctl = to_dpu_hw_ctl(hw_ctl[ctl_idx]);
+	/*
+	 * Initialise every mixer slot: the multi-stage path iterates over all
+	 * of them and must never see a stale/garbage pointer.
+	 */
+	for (i = 0; i < MAX_CHANNELS_PER_CRTC; i++) {
+		int ctl_idx = (i < num_ctl) ? i : (num_ctl > 0 ? num_ctl - 1 : 0);
+
+		if (num_ctl > 0)
+			cstate->mixers[i].lm_ctl = to_dpu_hw_ctl(hw_ctl[ctl_idx]);
+		if (i < num_lm)
+			cstate->mixers[i].hw_lm = to_dpu_hw_mixer(hw_lm[i]);
 		if (i < num_dspp)
 			cstate->mixers[i].hw_dspp = to_dpu_hw_dspp(hw_dspp[i]);
 	}
 
+	pr_err("Y900CTL num_ctl=%d num_lm=%d hw_ctl0=%px\n", num_ctl, num_lm,
+	       num_ctl > 0 ? (void *)hw_ctl[0] : NULL);
 	cstate->num_mixers = num_lm;
+	{
+		static bool y900_asg_done;
+
+		if (!y900_asg_done) {
+			y900_asg_done = true;
+			y900_pr("Y900ASSIGN lm=%d ctl=%d dspp=%d\n",
+				num_lm, num_ctl, num_dspp);
+		}
+	}
 
 	return 0;
 }
@@ -1530,17 +1604,43 @@ static int dpu_crtc_atomic_check(struct drm_crtc *crtc,
 
 	const struct drm_plane_state *pstate;
 	struct drm_plane *plane;
+	struct drm_encoder *encoder;
 
 	int rc = 0;
+	bool force_modeset = false;
 
 	bool needs_dirtyfb = dpu_crtc_needs_dirtyfb(crtc_state);
+	drm_for_each_encoder_mask(encoder, crtc->dev, crtc_state->encoder_mask)
+		if (dpu_encoder_get_intf_mode(encoder) == INTF_MODE_VIDEO) {
+			force_modeset = true;
+			break;
+		}
+
+	if (crtc_state->enable && force_modeset && y900_first_modeset_pending) {
+		crtc_state->mode_changed = true;
+		pr_err("Y900FIRST force full modeset encoder_mask=%#x\n",
+		       crtc_state->encoder_mask);
+	}
+
+	pr_err("Y900CHK enter mode_changed=%d conn=%d active=%d\n",
+	       crtc_state->mode_changed, crtc_state->connectors_changed,
+	       crtc_state->active);
 
 	/* don't reallocate resources if only ACTIVE has beeen changed */
-	if (crtc_state->mode_changed || crtc_state->connectors_changed ||
-	    crtc_state->color_mgmt_changed) {
-		rc = dpu_crtc_assign_resources(crtc, crtc_state);
-		if (rc < 0)
-			return rc;
+	if (crtc_state->enable) {
+		struct dpu_kms *y900_kms = _dpu_crtc_get_kms(crtc);
+		struct msm_display_topology y900_top =
+			dpu_crtc_get_topology(crtc, y900_kms, crtc_state);
+
+		if (crtc_state->mode_changed || crtc_state->connectors_changed ||
+		    crtc_state->color_mgmt_changed ||
+		    cstate->num_mixers != y900_top.num_lm) {
+			rc = dpu_crtc_assign_resources(crtc, crtc_state);
+			if (rc < 0)
+				return rc;
+			pr_err("Y900CHK assigned mixers=%d top_lm=%d\n",
+			       cstate->num_mixers, y900_top.num_lm);
+		}
 	}
 
 	if (crtc_state->planes_changed || crtc_state->zpos_changed) {

@@ -8,6 +8,7 @@
  */
 
 #include <linux/backlight.h>
+#include <linux/y900_dsi.h>
 #include <linux/y900_trace.h>
 #include <linux/delay.h>
 #include <linux/gpio/consumer.h>
@@ -128,16 +129,26 @@ static int novatek_enable(struct drm_panel *panel)
 	struct drm_dsc_picture_parameter_set pps;
 	int ret;
 
+	y900_dsi_panel_init_begin();
+
 	ret = ctx->desc->init_sequence(&dsi_ctx);
 	if (ret < 0) {
 		dev_err(panel->dev, "Failed to initialize panel: %d\n", ret);
-		return ret;
+		goto out_panel_init;
 	}
 
 	drm_dsc_pps_payload_pack(&pps, &ctx->dsc);
 	mipi_dsi_picture_parameter_set_multi(&dsi_ctx, &pps);
 	mipi_dsi_compression_mode_multi(&dsi_ctx, true);
 	mipi_dsi_msleep(&dsi_ctx, 28);
+	ret = dsi_ctx.accum_err;
+	if (ret < 0)
+		dev_err(panel->dev, "Failed to configure panel PPS: %d\n", ret);
+
+out_panel_init:
+	y900_dsi_panel_init_end();
+	if (ret < 0)
+		return ret;
 
 	return backlight_enable(ctx->backlight);
 }
@@ -536,6 +547,9 @@ static int novatek_probe(struct mipi_dsi_device *dsi)
 	ctx->desc = desc;
 	y900_dev_info(dev, "Y900DESC init_seq=%ps\n", desc->init_sequence);
 	ctx->dsc = *desc->dsc_cfg;
+	ctx->dsc.pic_width = desc->modes[0].hdisplay /
+		(desc->is_dual_dsi ? 2 : 1);
+	ctx->dsc.pic_height = desc->modes[0].vdisplay;
 	ctx->num_supplies = desc->num_supplies;
 	ctx->supplies = devm_kcalloc(dev, ctx->num_supplies,
 				     sizeof(*ctx->supplies), GFP_KERNEL);

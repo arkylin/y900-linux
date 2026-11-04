@@ -5,6 +5,7 @@
 
 #include "drm/drm_bridge_connector.h"
 #include <linux/y900_trace.h>
+#include <linux/y900_dsi.h>
 
 #include "msm_kms.h"
 #include "dsi.h"
@@ -30,6 +31,7 @@ struct msm_dsi_manager {
 };
 
 static struct msm_dsi_manager msm_dsim_glb;
+static atomic_t y900_panel_init_depth = ATOMIC_INIT(0);
 
 #define IS_BONDED_DSI()		(msm_dsim_glb.is_bonded_dsi)
 #define IS_SYNC_NEEDED()	(msm_dsim_glb.is_sync_needed)
@@ -340,18 +342,63 @@ void msm_dsi_manager_tpg_enable(void)
 	}
 }
 
+static int y900_tpg_val;
+static int y900_tpg_set(const char *val, const struct kernel_param *kp)
+{
+	int ret = param_set_int(val, kp);
+
+	if (!ret && y900_tpg_val)
+		msm_dsi_manager_tpg_enable();
+
+	return ret;
+}
+
+static const struct kernel_param_ops y900_tpg_ops = {
+	.set = y900_tpg_set,
+	.get = param_get_int,
+};
+
+module_param_cb(y900_tpg, &y900_tpg_ops, &y900_tpg_val, 0644);
+MODULE_PARM_DESC(y900_tpg, "Enable the DSI test pattern generator (diagnostic)");
+
+void msm_dsi_manager_video_engine_enable_link(int id)
+{
+	struct msm_dsi *dsi = dsi_mgr_get_dsi(id);
+
+	if (!dsi || !dsi->host)
+		return;
+	msm_dsi_host_video_engine_enable(dsi->host);
+}
+
 void msm_dsi_manager_video_engine_enable(void)
 {
 	int i;
 
-	for (i = 0; i < DSI_MAX; i++) {
-		struct msm_dsi *dsi = dsi_mgr_get_dsi(i);
+	/*
+	 * The panel init sequence runs through the command engine after the
+	 * DPU post-kickoff path has already enabled the INTF timing.  Starting
+	 * the video engine in the middle of that sequence makes the next DCS
+	 * command wait forever for the video engine to become idle.  Defer the
+	 * actual start until y900_dsi_panel_init_end().
+	 */
+	if (atomic_read(&y900_panel_init_depth))
+		return;
 
-		if (!dsi || !dsi->host)
-			continue;
-		msm_dsi_host_video_engine_enable(dsi->host);
-	}
+	for (i = 0; i < DSI_MAX; i++)
+		msm_dsi_manager_video_engine_enable_link(i);
 }
+
+void y900_dsi_panel_init_begin(void)
+{
+	atomic_inc(&y900_panel_init_depth);
+}
+EXPORT_SYMBOL_GPL(y900_dsi_panel_init_begin);
+
+void y900_dsi_panel_init_end(void)
+{
+	atomic_dec(&y900_panel_init_depth);
+}
+EXPORT_SYMBOL_GPL(y900_dsi_panel_init_end);
 
 static void dsi_mgr_bridge_post_disable(struct drm_bridge *bridge,
 					struct drm_atomic_commit *commit)
