@@ -161,7 +161,7 @@ static int novatek_off(struct mipi_dsi_multi_context *dsi_ctx)
 	return dsi_ctx->accum_err;
 }
 
-static int novatek_unprepare(struct drm_panel *panel)
+static int novatek_disable(struct drm_panel *panel)
 {
 	struct novatek *ctx = to_novatek(panel);
 	struct mipi_dsi_device *dsi = to_primary_dsi(ctx);
@@ -177,6 +177,13 @@ static int novatek_unprepare(struct drm_panel *panel)
 		ret = novatek_off(&dsi_ctx);
 	if (ret < 0)
 		dev_err(dev, "Failed to un-initialize panel: %d\n", ret);
+
+	return 0;
+}
+
+static int novatek_unprepare(struct drm_panel *panel)
+{
+	struct novatek *ctx = to_novatek(panel);
 
 	if (ctx->reset_gpio)
 		gpiod_set_value_cansleep(ctx->reset_gpio, 1);
@@ -223,6 +230,7 @@ static int novatek_get_modes(struct drm_panel *panel,
 static const struct drm_panel_funcs novatek_panel_funcs = {
 	.prepare = novatek_prepare,
 	.enable = novatek_enable,
+	.disable = novatek_disable,
 	.unprepare = novatek_unprepare,
 	.get_modes = novatek_get_modes,
 };

@@ -400,6 +400,36 @@ void y900_dsi_panel_init_end(void)
 }
 EXPORT_SYMBOL_GPL(y900_dsi_panel_init_end);
 
+static void dsi_mgr_bridge_disable(struct drm_bridge *bridge,
+				   struct drm_atomic_commit *commit)
+{
+	int id = dsi_mgr_bridge_get_id(bridge);
+	struct msm_dsi *msm_dsi = dsi_mgr_get_dsi(id);
+	struct msm_dsi *msm_dsi1 = dsi_mgr_get_dsi(DSI_1);
+	struct mipi_dsi_host *host = msm_dsi->host;
+	bool is_bonded_dsi = IS_BONDED_DSI();
+	int ret;
+
+	if (is_bonded_dsi && !IS_MASTER_DSI_LINK(id))
+		return;
+
+	/*
+	 * Stop the video engine while the link is still powered so that the
+	 * panel can send its DCS display-off sequence in its own ->disable().
+	 * Doing this in post_disable() is too late: the panel bridge runs
+	 * after the DSI bridge there, when the host is already off.
+	 */
+	ret = msm_dsi_host_disable(host);
+	if (ret)
+		pr_err("%s: host %d disable failed, %d\n", __func__, id, ret);
+
+	if (is_bonded_dsi && msm_dsi1) {
+		ret = msm_dsi_host_disable(msm_dsi1->host);
+		if (ret)
+			pr_err("%s: host1 disable failed, %d\n", __func__, ret);
+	}
+}
+
 static void dsi_mgr_bridge_post_disable(struct drm_bridge *bridge,
 					struct drm_atomic_commit *commit)
 {
@@ -419,16 +449,6 @@ static void dsi_mgr_bridge_post_disable(struct drm_bridge *bridge,
 	 */
 	if (is_bonded_dsi && !IS_MASTER_DSI_LINK(id))
 		goto disable_phy;
-
-	ret = msm_dsi_host_disable(host);
-	if (ret)
-		pr_err("%s: host %d disable failed, %d\n", __func__, id, ret);
-
-	if (is_bonded_dsi && msm_dsi1) {
-		ret = msm_dsi_host_disable(msm_dsi1->host);
-		if (ret)
-			pr_err("%s: host1 disable failed, %d\n", __func__, ret);
-	}
 
 	msm_dsi_host_disable_irq(host);
 	if (is_bonded_dsi && msm_dsi1)
@@ -532,6 +552,7 @@ static const struct drm_bridge_funcs dsi_mgr_bridge_funcs = {
 	.atomic_duplicate_state = drm_atomic_helper_bridge_duplicate_state,
 	.attach = dsi_mgr_bridge_attach,
 	.atomic_pre_enable = dsi_mgr_bridge_pre_enable,
+	.atomic_disable = dsi_mgr_bridge_disable,
 	.atomic_post_disable = dsi_mgr_bridge_post_disable,
 	.mode_set = dsi_mgr_bridge_mode_set,
 	.mode_valid = dsi_mgr_bridge_mode_valid,
