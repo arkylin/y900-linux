@@ -2,6 +2,8 @@
 // Lenovo Y900 (TB522FU) ACM diagnostic board.
 // Supply values come from this unit's stock FDT.
 /dts-v1/;
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/input/input.h>
 #include <dt-bindings/phy/phy.h>
 #include <dt-bindings/regulator/qcom,rpmh-regulator.h>
 #include "sm8750.dtsi"
@@ -337,4 +339,47 @@
  */
 &gpu {
 	status = "okay";
+};
+
+/*
+ * Buttons.  The board has exactly one discrete key (volume-up on PM8550
+ * GPIO 6, active low, same wiring as SM8650 QRD); volume-down and power come
+ * from the PMK8550 PON block (resin / kpdpwr) which upstream keeps disabled
+ * by default.
+ */
+/ {
+	gpio-keys {
+		compatible = "gpio-keys";
+
+		pinctrl-0 = <&volume_up_n>;
+		pinctrl-names = "default";
+
+		key-volume-up {
+			label = "Volume Up";
+			linux,code = <KEY_VOLUMEUP>;
+			gpios = <&pm8550_gpios 6 GPIO_ACTIVE_LOW>;
+			debounce-interval = <15>;
+			linux,can-disable;
+			wakeup-source;
+		};
+	};
+};
+
+&pm8550_gpios {
+	volume_up_n: volume-up-n-state {
+		pins = "gpio6";
+		function = "normal";
+		bias-pull-up;
+		input-enable;
+		power-source = <1>;
+	};
+};
+
+&pon_pwrkey {
+	status = "okay";
+};
+
+&pon_resin {
+	status = "okay";
+	linux,code = <KEY_VOLUMEDOWN>;
 };
