@@ -331,3 +331,10 @@
 		#size-cells = <0>;
 	};
 };
+
+/* Adreno 830 (A830) - the GMU/CX/GX power domains and gpucc are described in
+ * sm8750.dtsi; the board only has to bring the GPU out of reset by enabling it.
+ */
+&gpu {
+	status = "okay";
+};
