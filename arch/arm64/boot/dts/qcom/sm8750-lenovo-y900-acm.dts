@@ -383,3 +383,74 @@
 	status = "okay";
 	linux,code = <KEY_VOLUMEDOWN>;
 };
+
+/*
+ * Touchscreen: Novatek NT36536E on QUPv3 SE4 (spi@a90000), 4-wire SPI with
+ * the CS on GPIO51.  reset = GPIO161, irq = GPIO162 (both from the stock
+ * DTBO); the panel/touch combo sits behind the BOE NT36536E-38 panel.
+ */
+&tlmm {
+	nvts_spi_data_clk: nvts-spi-data-clk-state {
+		pins = "gpio48", "gpio49", "gpio50";
+		function = "qup1_se4";
+		drive-strength = <6>;
+		bias-disable;
+	};
+
+	nvts_spi_cs: nvts-spi-cs-state {
+		pins = "gpio51";
+		function = "qup1_se4";
+		drive-strength = <6>;
+		bias-disable;
+	};
+
+	nvts_int_default: nvts-int-default-state {
+		pins = "gpio162";
+		function = "gpio";
+		drive-strength = <2>;
+		bias-pull-up;
+	};
+};
+
+&qupv3_1 {
+	status = "okay";
+};
+
+&spi4 {
+	status = "okay";
+
+	/* keep the transfers on PIO: the touch only moves 64-byte reports and
+	 * this avoids depending on the GPI DMA instance for SE4.
+	 */
+	/delete-property/ dmas;
+	/delete-property/ dma-names;
+
+	/* sm8750.dtsi ships generic QUP pinctrl states for SE4, but those pins
+	 * are still owned by the firmware hand-off, so the state cannot be
+	 * applied from Linux; the bootloader already muxes SE4 for the touch.
+	 */
+	/delete-property/ pinctrl-0;
+	/delete-property/ pinctrl-names;
+
+	/* The bootloader already muxes SE4 (GPIO48-51) for the touch; applying the
+	 * same state from Linux fails because the pins are still owned by the
+	 * firmware hand-off, so leave the mux alone here.
+	 */
+
+	touchscreen@0 {
+		compatible = "novatek,NVT-ts-spi";
+		reg = <0>;
+
+		spi-max-frequency = <19200000>;
+
+		interrupt-parent = <&tlmm>;
+		interrupts-extended = <&tlmm 162 IRQ_TYPE_EDGE_RISING>;
+		irq-gpios = <&tlmm 162 GPIO_ACTIVE_HIGH>;
+		reset-gpios = <&tlmm 161 GPIO_ACTIVE_HIGH>;
+
+		novatek,pen-support;
+		novatek,spi-rd-fast-addr = <0>;
+
+		status = "okay";
+	};
+};
